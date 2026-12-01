@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { m } from '#lib/paraglide/messages.js';
 import {
 	blankNumeric,
 	blankOf,
@@ -45,9 +46,20 @@ describe('ITEM_KINDS', () => {
 	});
 
 	it.each(ITEM_TYPES)('names and describes %s', (type) => {
-		const { label, blurb, marking } = ITEM_KINDS[type];
-		for (const words of [label(), blurb(), marking()]) expect(words).not.toBe('');
-		expect(new Set([label(), blurb(), marking()]).size).toBe(3);
+		const { label, blurb, marking, blank } = ITEM_KINDS[type];
+		const said = [label(), blurb(), marking(blank())];
+		for (const words of said) expect(words).not.toBe('');
+		expect(new Set(said).size).toBe(3);
+	});
+
+	it('says of a Short Answer who marks it', () => {
+		const { marking } = ITEM_KINDS.short_answer;
+		expect(marking({ type: 'short_answer', question: 'Q', accepted_answers: ['a'] })).toBe(
+			m.item_marking_right_or_wrong()
+		);
+		expect(
+			marking({ type: 'short_answer', question: 'Q', marking: 'teacher', model_answer: 'A' })
+		).toBe(m.item_marking_teacher());
 	});
 
 	it('gives every type its own name', () => {

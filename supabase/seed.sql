@@ -942,7 +942,16 @@ INSERT INTO public.questions (id, stage_id, passage_id, display_order, difficult
    '{"type": "short_answer",
      "question": "What did the seedling in the cupboard not get?",
      "accepted_answers": ["sunlight", "light", "cahaya matahari"],
-     "tip": "Read the last two sentences again."}'::jsonb)
+     "tip": "Read the last two sentences again."}'::jsonb),
+
+  -- short_answer, marked by a teacher: written out in several lines, against a
+  -- model answer. Answered with text_answer, which waits until it is marked.
+  ('a2000000-0000-4000-8000-00000000001b', '7d8028fe-a9c7-4b60-9a9b-102a07e984f4', 'a3000000-0000-4000-8000-000000000001', 4, 'high',
+   '{"type": "short_answer",
+     "question": "Explain why the seedling in the cupboard grew tall and thin.",
+     "marking": "teacher",
+     "model_answer": "It had no light, so it could not make its own food. It grew tall and thin as it stretched to look for light.",
+     "tip": "Think about what a plant uses light for."}'::jsonb)
 
 ON CONFLICT (id) DO NOTHING;
 
@@ -1260,7 +1269,8 @@ VALUES
 --   Alice, Group A   Basic Calculation twice (the later score shows), Number
 --                    Patterns with full marks; Higher-Order Thinking is next
 --   Alice, Group B   one other stage: a classroom keeps its own progress
---   Alice, Science   the stage of every type, with most types answered
+--   Alice, Science   the stage of every type, with most types answered, and
+--                    one answer waiting for Ms Lee or Mr Kumar to mark
 --   Ben, Group A     Number Patterns handed in with every question blank
 --   Ben, English     Verbs twice, the second go with full marks
 
@@ -1360,7 +1370,9 @@ BEGIN
                                   {"id": "a94d5e70", "value": "Roots"}, {"id": "5b2c8f1e", "value": "Stem"}]}},
          {"question_id": "a2000000-0000-4000-8000-000000000018", "selected_options": [1]},
          {"question_id": "a2000000-0000-4000-8000-000000000019", "selected_options": [1, 3]},
-         {"question_id": "a2000000-0000-4000-8000-00000000001a", "text_answer": "sunlight"}]'),
+         {"question_id": "a2000000-0000-4000-8000-00000000001a", "text_answer": "sunlight"},
+         {"question_id": "a2000000-0000-4000-8000-00000000001b",
+          "text_answer": "It was dark in the cupboard so the plant grew tall to find the sun."}]'),
 
       -- ── Ben ────────────────────────────────────────────────────────────────
       -- Group A > Basic Calculation: six right, seven blank.

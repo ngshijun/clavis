@@ -7,7 +7,13 @@ import { studentPath, type StaffRole } from '#lib/navigation.js';
 import { resolvePath } from '#lib/paths.js';
 import { getAssignment, listAssignments } from './assignments.js';
 import { getClassroomStudent, listClassroomStudents } from './classrooms.js';
-import { classroomPractice, questionImageBase, reviewPracticeSession, standingsOf } from './run.js';
+import {
+	classroomPractice,
+	listUnmarked,
+	questionImageBase,
+	reviewPracticeSession,
+	standingsOf
+} from './run.js';
 
 type Supabase = SupabaseClient<Database>;
 
@@ -19,20 +25,46 @@ type Supabase = SupabaseClient<Database>;
  */
 
 /**
+ * A classroom's practice as its staff read it: every finished session says
+ * how many of its answers a teacher has yet to mark, and the sessions that
+ * hold one are listed, the longest waiting first.
+ */
+async function staffPractice(supabase: Supabase, classroomId: string) {
+	const [practice, unmarked] = await Promise.all([
+		classroomPractice(supabase, classroomId),
+		listUnmarked(supabase, [classroomId])
+	]);
+	const waiting = new Map(unmarked.map((each) => [each.sessionId, each.answers]));
+	for (const stages of Object.values(practice.attempts)) {
+		for (const sessions of Object.values(stages)) {
+			for (const session of sessions) session.toMark = waiting.get(session.id) ?? 0;
+		}
+	}
+	return { ...practice, unmarked };
+}
+
+/**
  * A classroom's practice as its staff follow it: the stages, the students,
  * and where each student stands on each stage.
  */
 export async function readClass(supabase: Supabase, classroomId: string) {
 	const [practice, students] = await Promise.all([
-		classroomPractice(supabase, classroomId),
+		staffPractice(supabase, classroomId),
 		listClassroomStudents(supabase, classroomId)
 	]);
-	return { topics: practice.topics, standings: standingsOf(practice.attempts), students };
+	return {
+		topics: practice.topics,
+		standings: standingsOf(practice.attempts),
+		students,
+		// A stage done again leaves the earlier go's answer behind: the latest is the one to mark.
+		toMark: practice.unmarked.filter((each) => each.latest)
+	};
 }
 
 /**
- * What has been assigned in a classroom, with what assigning more takes: the
- * stages it can be about, the students, and where each stands on each stage.
+ * What has been assigned in a classroom and what waits there to be marked,
+ * with what assigning more takes: the stages it can be about, the students,
+ * and where each stands on each stage.
  */
 export async function readOverview(supabase: Supabase, classroomId: string) {
 	const [read, assignments] = await Promise.all([
@@ -46,7 +78,7 @@ export async function readOverview(supabase: Supabase, classroomId: string) {
 export async function readStudent(supabase: Supabase, classroomId: string, studentId: string) {
 	const [student, practice] = await Promise.all([
 		getClassroomStudent(supabase, classroomId, studentId),
-		classroomPractice(supabase, classroomId)
+		staffPractice(supabase, classroomId)
 	]);
 	if (!student) error(404, 'Student not found');
 
@@ -70,7 +102,7 @@ export async function readAssignment(
 ) {
 	const [assignment, practice, students] = await Promise.all([
 		getAssignment(supabase, classroomId, assignmentId),
-		classroomPractice(supabase, classroomId),
+		staffPractice(supabase, classroomId),
 		listClassroomStudents(supabase, classroomId)
 	]);
 	if (!assignment) error(404, 'Assignment not found');

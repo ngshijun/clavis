@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '#lib/database.types.js';
 import { keyOf, type AnswerKey } from '#lib/items/key.js';
-import type { ItemPayload } from '#lib/items/payload.js';
+import type { ItemPayload, TeacherMark } from '#lib/items/payload.js';
 import { standingOf, type Standing } from '#lib/items/progress.js';
 import type { Answers, Marked, Run } from '#lib/items/run.js';
 import type { ItemResponse } from '#lib/items/served.js';
@@ -113,6 +113,8 @@ export interface Score {
 export interface Attempt extends Score {
 	id: string;
 	completedAt: string;
+	/** How many of its answers a teacher has yet to mark, where the reader is told: the classroom's staff are. */
+	toMark?: number;
 }
 
 /** Finished sessions, by the student's id and then the stage's, the latest first. */
@@ -218,6 +220,73 @@ function playableTopics(subject: SubjectStages): TopicStages[] {
 		.filter((topic) => topic.stages.length > 0);
 }
 
+/**
+ * A teacher's mark for one answer of a finished session: the share of the
+ * question's one mark. The database refuses unless the caller teaches the
+ * session's classroom and the question is one a teacher marks.
+ */
+export async function markPracticeAnswer(
+	supabase: Supabase,
+	sessionId: string,
+	questionId: string,
+	marks: TeacherMark
+): Promise<void> {
+	const { error } = await supabase.rpc('mark_practice_answer', {
+		p_session_id: sessionId,
+		p_question_id: questionId,
+		p_marks: marks
+	});
+	if (error) throw error;
+}
+
+/** A finished session that holds an answer a teacher has yet to mark. */
+export interface Unmarked {
+	sessionId: string;
+	classroomId: string;
+	studentId: string;
+	studentName: string;
+	topicName: string;
+	stageName: string;
+	completedAt: string;
+	/** How many of its answers wait. */
+	answers: number;
+	/**
+	 * Whether it is the student's latest session of its stage in the
+	 * classroom. Those are the ones a teacher is asked to mark: an earlier go
+	 * at the stage keeps the answer it left waiting, and can still be marked.
+	 */
+	latest: boolean;
+}
+
+/**
+ * The sessions with an answer waiting to be marked, the longest waiting
+ * first, in some classrooms or for null in every one the caller follows. The
+ * database answers for the live classrooms a teacher teaches and a manager's
+ * organization has, of the students still in them.
+ */
+export async function listUnmarked(
+	supabase: Supabase,
+	classroomIds: string[] | null
+): Promise<Unmarked[]> {
+	const { data, error } = await supabase.rpc('list_unmarked', {
+		// Null is every classroom the caller follows, which the generated types do not know the function takes.
+		p_classroom_ids: classroomIds as string[]
+	});
+	if (error) throw error;
+
+	return data.map((row) => ({
+		sessionId: row.session_id,
+		classroomId: row.classroom_id,
+		studentId: row.student_id,
+		studentName: row.student_name,
+		topicName: row.topic_name,
+		stageName: row.stage_name,
+		completedAt: row.completed_at,
+		answers: row.answers,
+		latest: row.latest
+	}));
+}
+
 // ---- A finished session, read back ------------------------------------------
 
 /** A finished practice session as the page a pupil is shown when they finish. */
@@ -229,7 +298,10 @@ export interface SessionReview {
 	run: Run;
 	/** The answers that were handed in. */
 	answers: Answers;
-	/** The score on record, and how each question the session answered is marked. */
+	/**
+	 * The score on record, and how each question the session answered is
+	 * marked: by its key, or with the mark a teacher gave it.
+	 */
 	marked: Marked;
 	/**
 	 * The right answer to each question, by the question's id, for a reader

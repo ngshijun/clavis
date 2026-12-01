@@ -477,14 +477,50 @@ describe('Fill in the Blanks', () => {
 
 describe('Short Answer and Word Completion', () => {
 	it('accepts every answer between the bars', () => {
-		expect(payloadOf('short_answer').accepted_answers).toEqual(['carbon dioxide', 'CO2']);
-		expect(payloadOf('short_answer', { answers: '二氧化碳 | CO2 |' }).accepted_answers).toEqual([
-			'二氧化碳',
-			'CO2'
-		]);
+		expect(payloadOf('short_answer')).toHaveProperty('accepted_answers', ['carbon dioxide', 'CO2']);
+		expect(payloadOf('short_answer', { answers: '二氧化碳 | CO2 |' })).toHaveProperty(
+			'accepted_answers',
+			['二氧化碳', 'CO2']
+		);
 		expect(problemOf('short_answer', { answers: ' | ' })).toEqual({
 			column: 'Accepted Answers',
 			message: m.item_short_answer_required()
+		});
+	});
+
+	it('is marked against its answers unless it says a teacher marks it, in any capitals', () => {
+		for (const marked of ['', 'Automatically', 'AUTOMATICALLY']) {
+			expect(payloadOf('short_answer', { marked })).not.toHaveProperty('marking');
+		}
+		const written = {
+			answers: '',
+			marked: 'by the teacher',
+			model: ' Moving air carries it away. '
+		};
+		expect(payloadOf('short_answer', written)).toStrictEqual({
+			type: 'short_answer',
+			question: payloadOf('short_answer').question,
+			marking: 'teacher',
+			model_answer: 'Moving air carries it away.'
+		});
+	});
+
+	it('names the column of what a way of marking does not use, or lacks', () => {
+		expect(problemOf('short_answer', { marked: 'Teacher' })).toEqual({
+			column: 'Marked',
+			message: m.practice_import_marked()
+		});
+		expect(problemOf('short_answer', { marked: 'By the Teacher', model: 'Because.' })).toEqual({
+			column: 'Accepted Answers',
+			message: m.practice_import_answers_unused()
+		});
+		expect(problemOf('short_answer', { model: 'Because.' })).toEqual({
+			column: 'Model Answer',
+			message: m.practice_import_model_unused()
+		});
+		expect(problemOf('short_answer', { answers: '', marked: 'By the Teacher' })).toEqual({
+			column: 'Model Answer',
+			message: m.item_model_answer_required()
 		});
 	});
 

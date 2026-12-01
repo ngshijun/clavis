@@ -461,7 +461,7 @@
 	"item_blurb_tick_table": "Several rows, each ticked under one of the columns you name: True and False, or more.",
 	"item_blurb_pick_words": "Underline or circle the right words in a sentence.",
 	"item_blurb_cloze": "Blanks in a text: typed, from a word bank, or a choice at each blank.",
-	"item_blurb_short_answer": "A word or a phrase, checked against the answers you accept.",
+	"item_blurb_short_answer": "A word or a phrase checked against the answers you accept, or a written answer a teacher marks.",
 	"item_blurb_word_completion": "Spell a word from a clue, one box a letter.",
 	"item_blurb_numeric": "A number, fraction, ratio, amount of money, time or measure.",
 	"item_blurb_matching": "Join pairs with lines. Extra answers can be left over.",
@@ -1210,5 +1210,33 @@
 	"home_mastery_description": "Your best on every stage of your classrooms",
 	"home_my_classrooms": "My classrooms",
 	"home_this_week": "This week",
-	"home_practices_done": "Practices done"
+	"home_practices_done": "Practices done",
+	"item_marking_by_key": "Automatically",
+	"item_marking_by_teacher": "By the Teacher",
+	"item_marking_teacher": "A teacher gives no mark, half a mark or the whole mark.",
+	"item_model_answer_required": "Write a model answer.",
+	"practice_marked": "Marked",
+	"practice_model_answer": "Model answer",
+	"practice_model_answer_hint": "Shown to the teacher who marks. A pupil never sees it.",
+	"practice_import_marked": "Write Automatically or By the Teacher, or leave it empty for Automatically.",
+	"practice_import_answers_unused": "A question marked By the Teacher has no accepted answers. Empty this cell.",
+	"practice_import_model_unused": "Only a question marked By the Teacher has a model answer. Empty this cell.",
+	"run_mark_waiting": "With your teacher",
+	"run_mark_to_mark": "To mark",
+	"run_model_answer": "Model answer",
+	"mark_label": "Mark",
+	"mark_none": "No Mark",
+	"mark_half": "Half Mark",
+	"mark_full": "Full Mark",
+	"marking_title": "To mark",
+	"marking_answers": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} answer",
+				"countPlural=other": "{count} answers"
+			}
+		}
+	]
 }

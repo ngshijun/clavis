@@ -22,6 +22,8 @@ export const FORMATTING_ROOM = 4;
  * sentence, an answer word of a True or False.
  */
 export const MAX_ENTRY_CHARS = 200;
+/** The model answer of a question a teacher marks, and what a pupil may write in answer to one. */
+export const MAX_WRITTEN_CHARS = 2000;
 /** A unit of measurement. */
 export const MAX_UNIT_CHARS = 20;
 /** An id the editor made for an entry, and anything that points at one. */

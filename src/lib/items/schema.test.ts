@@ -7,7 +7,8 @@ import {
 	MAX_QUESTION_CHARS,
 	MAX_TIP_CHARS,
 	MAX_UNIT_CHARS,
-	MAX_WORDS
+	MAX_WORDS,
+	MAX_WRITTEN_CHARS
 } from './limits.js';
 import { ITEM_TYPES, NUMERIC_FORMS, type ItemPayload } from './payload.js';
 import { chars, issueAt, storable, validateItem } from './schema.js';
@@ -590,6 +591,45 @@ describe('validateItem', () => {
 					m.item_short_answer_required()
 				);
 			}
+		});
+
+		it('stores a short answer a teacher marks with its model answer, and no accepted answers', () => {
+			const written = {
+				type: 'short_answer',
+				question: complete.short_answer.question,
+				marking: 'teacher',
+				model_answer: '  Chlorophyll traps the light.  ',
+				accepted_answers: ['chlorophyll']
+			};
+			expect(stored(written)).toStrictEqual({
+				type: 'short_answer',
+				question: complete.short_answer.question,
+				marking: 'teacher',
+				model_answer: 'Chlorophyll traps the light.'
+			});
+		});
+
+		it('asks a short answer a teacher marks for a model answer no longer than it may be', () => {
+			const marked = (model_answer: unknown) => ({
+				type: 'short_answer',
+				question: complete.short_answer.question,
+				marking: 'teacher',
+				model_answer
+			});
+			for (const model of ['', '  ', undefined]) {
+				expect(messageAt(marked(model), 'model_answer')).toBe(m.item_model_answer_required());
+			}
+			expect(refusedAt(marked('a'.repeat(MAX_WRITTEN_CHARS)))).toEqual([]);
+			expect(messageAt(marked('a'.repeat(MAX_WRITTEN_CHARS + 1)), 'model_answer')).toBe(
+				m.item_text_too_long({ max: MAX_WRITTEN_CHARS })
+			);
+		});
+
+		it('knows no marking but a teacher’s, and drops a model answer nobody marks against', () => {
+			expect(refusedAt({ ...complete.short_answer, marking: 'key' })).toEqual(['marking']);
+			expect(stored({ ...complete.short_answer, model_answer: 'Chlorophyll.' })).toStrictEqual(
+				complete.short_answer
+			);
 		});
 
 		it('asks a word completion for one word of 2 to 30 characters', () => {

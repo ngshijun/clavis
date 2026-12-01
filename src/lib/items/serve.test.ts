@@ -31,6 +31,7 @@ describe('serveItem', () => {
 				items: [{ id: 'r1', text: 'Row', group_id: 'g2' }]
 			},
 			{ type: 'short_answer', question: 'Q', accepted_answers: ['KEY-WORD'], tip: 'KEY-TIP' },
+			{ type: 'short_answer', question: 'Q', marking: 'teacher', model_answer: 'KEY-MODEL' },
 			{ type: 'numeric', question: 'Q', form: 'fraction', parts: [3, 4], equivalent: true },
 			{
 				type: 'matching',
@@ -46,6 +47,7 @@ describe('serveItem', () => {
 				'is_correct',
 				'"answer":',
 				'accepted',
+				'model_answer',
 				'group_id',
 				'pairs',
 				'parts',
@@ -55,6 +57,15 @@ describe('serveItem', () => {
 			}
 			expect(served).not.toContain('KEY-');
 		}
+	});
+
+	it('says who marks a Short Answer, which is how it is answered', () => {
+		expect(
+			serveItem({ type: 'short_answer', question: 'Q', accepted_answers: ['root'] })
+		).toHaveProperty('marking', 'key');
+		expect(
+			serveItem({ type: 'short_answer', question: 'Q', marking: 'teacher', model_answer: 'A' })
+		).toHaveProperty('marking', 'teacher');
 	});
 
 	it('numbers the options by their place', () => {

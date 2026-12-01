@@ -6,7 +6,8 @@
  *
  * Nothing here marks anything: that is the grader's alone
  * (`app.grade_item_response`). Where a question accepts several answers,
- * the key is the first of them.
+ * the key is the first of them. Where a teacher marks it, the key is the
+ * model answer the teacher marks against.
  */
 import type { ItemPayload } from './payload.js';
 import type { ItemResponse } from './served.js';
@@ -58,7 +59,16 @@ export function keyOf(payload: ItemPayload): AnswerKey {
 				parts: payload.blanks.map((blank) => String(blank.index))
 			};
 		case 'short_answer':
-			return { answer: { text_answer: payload.accepted_answers[0] ?? '' }, parts: [] };
+			// One a teacher marks has a model answer for its key.
+			return {
+				answer: {
+					text_answer:
+						payload.marking === 'teacher'
+							? payload.model_answer
+							: (payload.accepted_answers[0] ?? '')
+				},
+				parts: []
+			};
 		case 'word_completion':
 			// The boxes take the word's letters and none of its spaces.
 			return { answer: { text_answer: payload.answer.replace(/\s/g, '') }, parts: [] };

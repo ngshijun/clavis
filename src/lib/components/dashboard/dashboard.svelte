@@ -13,6 +13,7 @@
 	import ActivityCard from './activity-card.svelte';
 	import AssignmentsCard from './assignments-card.svelte';
 	import ClassroomsCard from './classrooms-card.svelte';
+	import MarkingCard from './marking-card.svelte';
 	import PointsCard from './points-card.svelte';
 	import ResultsCard from './results-card.svelte';
 	import StrugglingCard from './struggling-card.svelte';
@@ -148,6 +149,12 @@
 			</div>
 		</div>
 		<div class="contents lg:flex lg:flex-col lg:gap-4">
+			<!-- What waits on a teacher comes before what there is to read. -->
+			{#if data.toMark.length > 0}
+				<div class="order-1 lg:order-none">
+					<MarkingCard {role} sessions={data.toMark} {classroomNames} />
+				</div>
+			{/if}
 			<div class="order-2 lg:order-none">
 				<StrugglingCard {role} students={data.struggling} {classroomNames} />
 			</div>

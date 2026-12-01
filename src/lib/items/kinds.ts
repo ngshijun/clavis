@@ -5,6 +5,7 @@ import type {
 	Item,
 	ItemPayload,
 	ItemType,
+	Marking,
 	NumericForm,
 	NumericPayload
 } from './payload.js';
@@ -53,8 +54,8 @@ export interface ItemKind {
 	label: () => string;
 	/** What the type is for, in a line: shown where a type is picked. */
 	blurb: () => string;
-	/** How an answer is marked, in a line: shown under the form. */
-	marking: () => string;
+	/** How an answer to a question of the type is marked, in a line: shown under the form. */
+	marking: (payload: ItemPayload) => string;
 	/**
 	 * A fresh question of the type, as the editor first shows it. It is not
 	 * complete, so it does not pass the schema yet, and it holds no words in
@@ -91,6 +92,12 @@ export function blankNumeric(form: NumericForm): NumericPayload {
 			return { ...base, form, parts: [NaN, NaN], units: ['', ''] };
 	}
 }
+
+/** Who marks a Short Answer, by the names the builder gives them. */
+export const MARKING_LABELS: Record<Marking, () => string> = {
+	key: () => m.item_marking_by_key(),
+	teacher: () => m.item_marking_by_teacher()
+};
 
 export const ITEM_KINDS: Record<ItemType, ItemKind> = {
 	mcq: {
@@ -145,7 +152,10 @@ export const ITEM_KINDS: Record<ItemType, ItemKind> = {
 		group: 'fill_in',
 		label: () => m.item_type_short_answer(),
 		blurb: () => m.item_blurb_short_answer(),
-		marking: () => m.item_marking_right_or_wrong(),
+		marking: (payload) =>
+			payload.type === 'short_answer' && payload.marking === 'teacher'
+				? m.item_marking_teacher()
+				: m.item_marking_right_or_wrong(),
 		blank: () => ({ type: 'short_answer', question: '', accepted_answers: [] })
 	},
 	word_completion: {

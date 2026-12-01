@@ -67,7 +67,12 @@
 		</div>
 		{#if right}
 			<div class="flex flex-col gap-2">
-				<span class={caption}>{m.run_correct_answer()}</span>
+				<!-- What a teacher marks against is a model, not the one answer that is right. -->
+				<span class={caption}>
+					{item.type === 'short_answer' && item.marking === 'teacher'
+						? m.run_model_answer()
+						: m.run_correct_answer()}
+				</span>
 				<Answer
 					{item}
 					answer={right.answer}

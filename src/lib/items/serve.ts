@@ -109,7 +109,7 @@ export function serveItem(payload: ItemPayload): ServedItem {
 			};
 		}
 		case 'short_answer':
-			return { ...common, type: payload.type };
+			return { ...common, type: payload.type, marking: payload.marking ?? 'key' };
 		case 'word_completion': {
 			// Cut by character, not by code unit, so a letter outside the basic plane is one box.
 			const letters = Array.from(payload.answer.replace(/\s/g, ''));

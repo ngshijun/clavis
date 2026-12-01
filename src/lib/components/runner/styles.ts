@@ -72,6 +72,13 @@ export const text = 'px-2 text-lg leading-12 wrap-break-word whitespace-pre-line
 /** A field an answer is typed into: taller than the app's, and the size of the other answers at every width. */
 export const field = 'h-11 text-lg md:text-lg';
 
+/**
+ * A field an answer is written out in, over several lines: it starts at the
+ * height of a `field` and grows with what is written. Its corners are those of
+ * the other boxes a question holds, since a capsule cannot be several lines tall.
+ */
+export const written = 'min-h-11 rounded-lg px-3 py-2.5 text-lg md:text-lg';
+
 /** A box for one number or one letter. Lay it over a `field`. */
 export const cell = 'w-16 shrink-0 px-0 text-center';
 

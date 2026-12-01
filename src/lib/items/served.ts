@@ -7,7 +7,7 @@
  * grader (`app.grade_item_response`) reads. Nothing here decides whether an
  * answer is right: that is the grader's alone.
  */
-import type { ClozeMode, Group, ItemType, LabelMode, NumericForm } from './payload.js';
+import type { ClozeMode, Group, ItemType, LabelMode, Marking, NumericForm } from './payload.js';
 
 /** Where a picture is kept. Both are set, or neither is. */
 interface Pictured {
@@ -64,6 +64,8 @@ export interface ServedCloze extends Common {
 
 export interface ServedShortAnswer extends Common {
 	type: 'short_answer';
+	/** By a teacher, it is answered in several lines and waits to be marked. */
+	marking: Marking;
 }
 
 export interface ServedWordCompletion extends Common {

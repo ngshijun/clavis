@@ -1,9 +1,16 @@
+<script lang="ts" module>
+	/** The address, on a marked run, of the first answer that waits for a teacher. */
+	export const TO_MARK = 'to-mark';
+</script>
+
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import CheckIcon from '@lucide/svelte/icons/check';
+	import ClockIcon from '@lucide/svelte/icons/clock';
 	import ContrastIcon from '@lucide/svelte/icons/contrast';
 	import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
 	import MinusIcon from '@lucide/svelte/icons/minus';
+	import PencilLineIcon from '@lucide/svelte/icons/pencil-line';
 	import XIcon from '@lucide/svelte/icons/x';
 	import Segmented from '#lib/components/app/segmented.svelte';
 	import FormattedText from '#lib/components/formatted/formatted-text.svelte';
@@ -24,7 +31,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { cn } from '#lib/utils.js';
 	import { getRunner } from './context.js';
-	import { markOf, type Mark } from './marks.js';
+	import { markOf, shownOn, type Mark } from './marks.js';
 	import QuestionView from './question-view.svelte';
 	import RunShell from './run-shell.svelte';
 	import StarsRow from './stars.svelte';
@@ -37,12 +44,16 @@
 	 * marked and, where it fell short, the tip. The right answer to a question
 	 * got wrong is never shown to the pupil. A teacher reading the run is
 	 * shown it, under each answer that fell short of the whole mark.
+	 *
+	 * An answer a teacher marks waits until one has. It is then marked on this
+	 * page, by whoever the page lets: see `marker`.
 	 */
 	let {
 		run,
 		answers,
 		marked,
 		rightAnswers,
+		marker,
 		lead,
 		actions
 	}: {
@@ -51,6 +62,11 @@
 		marked: Marked;
 		/** The right answer to each question, by its id, when the reader may see them. */
 		rightAnswers?: Record<string, AnswerKey>;
+		/**
+		 * What an answer a teacher marks is marked with, for a reader who may
+		 * mark it. It is given the question and the mark the answer has now.
+		 */
+		marker?: Snippet<[question: RunQuestion, marks: number | null]>;
 		/** What heads the rail, when the page has to say whose run this is. */
 		lead?: Snippet;
 		/** What can be done next, drawn under the score. */
@@ -85,9 +101,15 @@
 				icon: MinusIcon,
 				tint: 'bg-muted text-muted-foreground',
 				solid: 'bg-muted-foreground text-card'
+			},
+			// It is the teacher's to do, and the pupil's to wait for.
+			waiting: {
+				label: runner.theirs ? m.run_mark_to_mark : m.run_mark_waiting,
+				icon: runner.theirs ? PencilLineIcon : ClockIcon,
+				tint: 'bg-accent text-accent-foreground',
+				solid: 'bg-primary text-primary-foreground'
 			}
 		};
-	const kinds = Object.keys(MARKS) as Mark[];
 
 	// Every question that was marked, with the answer given to it. One that
 	// came into the stage after the run was dealt is not among them.
@@ -101,6 +123,13 @@
 	);
 	const resultOf = (id: string) => results.find((each) => each.asked.id === id);
 	const count = (mark: Mark) => results.filter((each) => each.mark === mark).length;
+	// The four marks are always told, and waiting only while an answer waits.
+	const kinds = $derived(
+		(Object.keys(MARKS) as Mark[]).filter((mark) => mark !== 'waiting' || count(mark) > 0)
+	);
+	/** Whether a teacher marks the answers to a question. */
+	const byTeacher = ({ item }: RunQuestion) =>
+		item.type === 'short_answer' && item.marking === 'teacher';
 
 	// Which questions are listed: all of them, or only those short of the whole mark.
 	let show = $state<'all' | 'review'>('all');
@@ -118,7 +147,12 @@
 			: Math.round((starTargets(marked.total)[earned] - marked.marks) * 100) / 100
 	);
 
-	const anchor = (id: string) => `question-${id}`;
+	/**
+	 * The first answer that waits is at an address of its own, so that a list
+	 * of what is to be marked can open the run at it.
+	 */
+	const firstWaiting = $derived(results.find((each) => each.mark === 'waiting')?.asked.id);
+	const anchor = (id: string) => (id === firstWaiting ? TO_MARK : `question-${id}`);
 	const goTo = (id: string) =>
 		document.getElementById(anchor(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 </script>
@@ -138,24 +172,34 @@
 					)}
 				>
 					<Icon class="size-4" strokeWidth={3} aria-hidden="true" />
-					{#if mark === 'part'}
+					<!-- A question of one part is not so many of so many right. -->
+					{#if mark === 'part' && result.total > 1}
 						{m.run_mark_part({ correct: result.correct, total: result.total })}
 					{:else}
 						{label()}
 					{/if}
 				</span>
-				<span class="ms-auto text-sm font-semibold text-secondary-foreground tabular-nums">
-					{m.run_question_marks({ marks: markFigure(result.marks) })}
-				</span>
+				{#if result.marks !== null}
+					<span class="ms-auto text-sm font-semibold text-secondary-foreground tabular-nums">
+						{m.run_question_marks({ marks: markFigure(result.marks) })}
+					</span>
+				{/if}
 			</div>
-			<!-- An answer that earned the whole mark is itself the right one. -->
+			<!--
+				An answer that earned the whole mark is itself the right one. A teacher's
+				question has no one right answer: its model answer is what it is marked against,
+				and stays beside whatever mark was given.
+			-->
 			<QuestionView
 				item={asked.item}
 				answer={given}
 				readonly
-				mark={result}
-				right={mark === 'right' ? undefined : rightAnswers?.[asked.id]}
+				mark={shownOn(result, mark)}
+				right={mark === 'right' && !byTeacher(asked) ? undefined : rightAnswers?.[asked.id]}
 			/>
+			{#if marker && byTeacher(asked) && mark !== 'none'}
+				{@render marker(asked, result.marks)}
+			{/if}
 			{#each result.tips as tip (tip)}
 				<div class="flex gap-2.5 rounded-lg bg-background px-3 py-2.5 text-lg">
 					<LightbulbIcon class="mt-1 size-5 shrink-0 text-warning" aria-hidden="true" />

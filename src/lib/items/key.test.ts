@@ -86,6 +86,17 @@ describe('keyOf', () => {
 		).toEqual({ answer: { text_answer: 'leaf' }, parts: [] });
 	});
 
+	it('gives the model answer of a Short Answer a teacher marks', () => {
+		expect(
+			keyOf({
+				type: 'short_answer',
+				question: 'Explain it',
+				marking: 'teacher',
+				model_answer: 'Moving air carries the water vapour away.'
+			})
+		).toEqual({ answer: { text_answer: 'Moving air carries the water vapour away.' }, parts: [] });
+	});
+
 	it('gives the letters of a Word Completion without its spaces', () => {
 		expect(keyOf({ type: 'word_completion', question: 'Spell it', answer: 'ice cream' })).toEqual({
 			answer: { text_answer: 'icecream' },

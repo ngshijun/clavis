@@ -34,6 +34,9 @@ export interface Run {
  * One question after marking. What comes back is the mark, which parts of the
  * pupil's own answer were right, and the tips, never the right answer: a
  * pupil is not shown the answer to a question got wrong.
+ *
+ * A question a teacher marks has one part. Its answer waits until a teacher
+ * of the classroom has marked it, and has no tips until then.
  */
 export interface MarkedQuestion {
 	question_id: string;
@@ -46,14 +49,17 @@ export interface MarkedQuestion {
 	 * for a question of one part, which is right when `correct` is `total`.
 	 */
 	right: string[];
-	/** The share of the question's one mark that was earned, 0 to 1. */
-	marks: number;
+	/**
+	 * The share of the question's one mark that was earned, 0 to 1. Null for an
+	 * answer that waits for a teacher to mark it, which has earned nothing yet.
+	 */
+	marks: number | null;
 	/** What the pupil is told about an answer short of the whole mark; none for a right one. */
 	tips: string[];
 }
 
 export interface Marked {
-	/** The sum of the questions' marks. */
+	/** The sum of the questions' marks, as far as they have been marked. */
 	marks: number;
 	/** How many questions there are, at one mark each. */
 	total: number;

@@ -5,4 +5,4 @@
 	let { data }: PageProps = $props();
 </script>
 
-<Session {data} />
+<Session role="teacher" {data} />

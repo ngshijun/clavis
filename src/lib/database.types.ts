@@ -343,7 +343,7 @@ export type Database = {
 					answered_at: string | null;
 					id: string;
 					is_correct: boolean;
-					marks: number;
+					marks: number | null;
 					question_id: string | null;
 					response: Json | null;
 					selected_options: number[] | null;
@@ -354,7 +354,7 @@ export type Database = {
 					answered_at?: string | null;
 					id?: string;
 					is_correct: boolean;
-					marks?: number;
+					marks?: number | null;
 					question_id?: string | null;
 					response?: Json | null;
 					selected_options?: number[] | null;
@@ -365,7 +365,7 @@ export type Database = {
 					answered_at?: string | null;
 					id?: string;
 					is_correct?: boolean;
-					marks?: number;
+					marks?: number | null;
 					question_id?: string | null;
 					response?: Json | null;
 					selected_options?: number[] | null;
@@ -949,7 +949,25 @@ export type Database = {
 					unread: number;
 				}[];
 			};
+			list_unmarked: {
+				Args: { p_classroom_ids: string[] };
+				Returns: {
+					answers: number;
+					classroom_id: string;
+					completed_at: string;
+					latest: boolean;
+					session_id: string;
+					stage_name: string;
+					student_id: string;
+					student_name: string;
+					topic_name: string;
+				}[];
+			};
 			mark_notifications_seen: { Args: { p_assignment_id: string }; Returns: undefined };
+			mark_practice_answer: {
+				Args: { p_marks: number; p_question_id: string; p_session_id: string };
+				Returns: undefined;
+			};
 			offer_learning_point: { Args: { p_name: string; p_stage_id: string }; Returns: string };
 			reorder_grade_levels: { Args: { p_ids: string[] }; Returns: undefined };
 			reorder_passage_questions: {

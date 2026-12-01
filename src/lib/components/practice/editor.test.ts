@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type {
 	ClozePayload,
 	NumericFractionPayload,
-	ShortAnswerPayload,
+	ShortAnswerKeyPayload,
 	TrueFalsePayload
 } from '#lib/items/payload.js';
 import { Draft, PassageDraft, Uploads, type DraftSource } from './editor.svelte.js';
@@ -17,7 +17,7 @@ const source = (payload: DraftSource['payload']): DraftSource => ({
 	learningPoints: [{ id: 't1', name: 'plants' }]
 });
 
-const short: ShortAnswerPayload = {
+const short: ShortAnswerKeyPayload = {
 	type: 'short_answer',
 	question: 'Which part takes in water?',
 	accepted_answers: ['root']
@@ -36,7 +36,7 @@ describe('Draft.dirty', () => {
 	it('does not change what it was made from', () => {
 		const stored = source(structuredClone(short));
 		const draft = new Draft(stored, BASE);
-		(draft.payload as ShortAnswerPayload).accepted_answers.push('roots');
+		(draft.payload as ShortAnswerKeyPayload).accepted_answers.push('roots');
 		draft.learningPoints.push({ id: 't2', name: 'water' });
 		expect(stored.payload).toEqual(short);
 		expect(stored.learningPoints).toHaveLength(1);

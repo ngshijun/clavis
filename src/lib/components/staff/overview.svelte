@@ -5,27 +5,29 @@
 	import EmptyState from '#lib/components/app/empty-state.svelte';
 	import ListCard from '#lib/components/app/list-card.svelte';
 	import PageToolbar from '#lib/components/app/page-toolbar.svelte';
+	import PersonRow from '#lib/components/app/person-row.svelte';
 	import AssignDialog from '#lib/components/assignments/assign-dialog.svelte';
 	import DueBadge from '#lib/components/assignments/due-badge.svelte';
 	import WorkRow from '#lib/components/assignments/work-row.svelte';
+	import { TO_MARK } from '#lib/components/runner/review.svelte';
 	import { stopsOf } from '#lib/components/runner/stage-path.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { byDue } from '#lib/items/assignments.js';
 	import { workOf } from '#lib/items/work.js';
-	import { assignmentPath, type StaffRole } from '#lib/navigation.js';
+	import { assignmentPath, sessionPath, type StaffRole } from '#lib/navigation.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolvePath } from '#lib/paths.js';
 	import type { Classroom } from '#lib/server/classrooms.js';
 	import type { OverviewRead } from '#lib/server/staff.js';
 
 	/**
-	 * A classroom's first page for its staff: what has been assigned there
-	 * and how far each assignment has got. One is in progress until every
-	 * student it was given to has done it. A teacher assigns more from here;
-	 * a manager reads it. The page it is on answers a teacher with the form
-	 * action `assign`.
+	 * A classroom's first page for its staff: what waits there for a
+	 * teacher's mark, then what has been assigned and how far each assignment
+	 * has got. One is in progress until every student it was given to has done
+	 * it. A teacher assigns more from here; a manager reads it. The page it is
+	 * on answers a teacher with the form action `assign`.
 	 */
 	let { role, data }: { role: StaffRole; data: OverviewRead & { classroom: Classroom } } = $props();
 
@@ -83,7 +85,7 @@
 	<PageToolbar>{@render assign()}</PageToolbar>
 {/if}
 
-{#if work.length === 0}
+{#if work.length === 0 && data.toMark.length === 0}
 	<EmptyState
 		icon={ClipboardListIcon}
 		title={m.assignment_none_title()}
@@ -94,8 +96,30 @@
 		{/if}
 	</EmptyState>
 {:else}
-	<!-- Two titled lists, so the gap of sections between them rather than the page's own. -->
+	<!-- Titled lists, so the gap of sections between them rather than the page's own. -->
 	<div class="flex flex-col gap-6">
+		{#if data.toMark.length > 0}
+			<ListCard title={m.marking_title()} count={data.toMark.length}>
+				{#each data.toMark as session (session.sessionId)}
+					<PersonRow
+						name={session.studentName}
+						href="{resolvePath(
+							sessionPath(role, data.classroom.id, session.studentId, session.sessionId)
+						)}#{TO_MARK}"
+					>
+						{#snippet detail()}
+							{session.topicName} · {session.stageName} ·
+							<Day at={session.completedAt} time say={(day) => m.assignment_finished_on({ day })} />
+						{/snippet}
+						{#snippet tail()}
+							<Badge class="bg-accent text-accent-foreground">
+								{m.marking_answers({ count: session.answers })}
+							</Badge>
+						{/snippet}
+					</PersonRow>
+				{/each}
+			</ListCard>
+		{/if}
 		{#if open.length > 0}
 			<ListCard title={m.assignment_in_progress()} count={open.length}>
 				{#each open as each (each.assignment.id)}

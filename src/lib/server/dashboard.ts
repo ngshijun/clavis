@@ -18,6 +18,7 @@ import {
 import { dashboardHref, type StaffRole } from '#lib/navigation.js';
 import { listAssignments } from '#lib/server/assignments.js';
 import type { Classroom } from '#lib/server/classrooms.js';
+import { listUnmarked } from '#lib/server/run.js';
 
 type Supabase = SupabaseClient<Database>;
 
@@ -158,15 +159,17 @@ async function readDashboard(
 	chosenId: string | null
 ) {
 	const ids = chosenId ? [chosenId] : null;
-	const [classrooms, enrolments, bests, scores, assignments, weeks, activity] = await Promise.all([
-		reach,
-		listEnrolments(supabase, ids),
-		listStageBests(supabase, ids),
-		listPointScores(supabase, ids),
-		listAssignments(supabase, ids),
-		listWeeks(supabase, ids),
-		listActivity(supabase, ids)
-	]);
+	const [classrooms, enrolments, bests, scores, assignments, weeks, activity, unmarked] =
+		await Promise.all([
+			reach,
+			listEnrolments(supabase, ids),
+			listStageBests(supabase, ids),
+			listPointScores(supabase, ids),
+			listAssignments(supabase, ids),
+			listWeeks(supabase, ids),
+			listActivity(supabase, ids),
+			listUnmarked(supabase, ids)
+		]);
 	const chosen = classrooms.find((each) => each.id === chosenId);
 	if (chosenId && !chosen) return null;
 
@@ -192,6 +195,8 @@ async function readDashboard(
 		tally: starTallyOf(bests),
 		weeks,
 		activity,
+		// A stage done again leaves the earlier go's answer behind: the latest is the one to mark.
+		toMark: unmarked.filter((each) => each.latest),
 		// One classroom is the whole page, so only several are summed up one by one.
 		summaries: chosen
 			? []

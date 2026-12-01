@@ -11,7 +11,8 @@ import {
 	MAX_QUESTION_CHARS,
 	MAX_TIP_CHARS,
 	MAX_UNIT_CHARS,
-	MAX_WORDS
+	MAX_WORDS,
+	MAX_WRITTEN_CHARS
 } from './limits.js';
 import { CLOZE_MODES, LABEL_MODES, type ItemPayload, type NumericRatioPayload } from './payload.js';
 import { clozeSegments } from './text.js';
@@ -498,15 +499,35 @@ export const clozeSchema = z
 
 // ---- Short Answer, Word Completion -----------------------------------------
 
-export const shortAnswerSchema = z
+const shortAnswer = { type: z.literal('short_answer'), ...common };
+
+const keyedAnswerSchema = z
 	.object({
-		type: z.literal('short_answer'),
-		...common,
+		...shortAnswer,
+		marking: z.undefined().optional(),
 		accepted_answers: words.refine((list) => list.length > 0, {
 			error: () => m.item_short_answer_required()
 		})
 	})
 	.transform(compact);
+
+const teacherAnswerSchema = z
+	.object({
+		...shortAnswer,
+		marking: z.literal('teacher'),
+		model_answer: required(() => m.item_model_answer_required(), MAX_WRITTEN_CHARS)
+	})
+	.transform(compact);
+
+/**
+ * A Short Answer, marked against the answers it accepts or by a teacher. One
+ * without `marking` is marked against its answers. Each holds only its own
+ * key, so nothing left over from the other way can disagree with it later.
+ */
+export const shortAnswerSchema = z.discriminatedUnion('marking', [
+	keyedAnswerSchema,
+	teacherAnswerSchema
+]);
 
 export const wordCompletionSchema = z
 	.object({

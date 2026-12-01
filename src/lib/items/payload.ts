@@ -150,10 +150,35 @@ export interface ClozePayload extends Omit<Common, 'question'> {
 	reuse?: boolean;
 }
 
-export interface ShortAnswerPayload extends Common {
+interface ShortAnswerCommon extends Common {
 	type: 'short_answer';
+}
+
+/** Marked against the answers it accepts: every spelling that counts as right. */
+export interface ShortAnswerKeyPayload extends ShortAnswerCommon {
+	marking?: undefined;
 	accepted_answers: string[];
 }
+
+/**
+ * Marked by a teacher of the classroom it is answered in, who is shown the
+ * model answer beside the pupil's. It is answered in several lines.
+ */
+export interface ShortAnswerTeacherPayload extends ShortAnswerCommon {
+	marking: 'teacher';
+	model_answer: string;
+}
+
+/** A payload without `marking` is marked against its accepted answers. */
+export type ShortAnswerPayload = ShortAnswerKeyPayload | ShortAnswerTeacherPayload;
+
+/** Who marks a Short Answer: its answer key, or a teacher. */
+export const MARKINGS = ['key', 'teacher'] as const;
+export type Marking = (typeof MARKINGS)[number];
+
+/** The marks a teacher can give an answer: none, half and the whole of the question's one mark. */
+export const TEACHER_MARKS = [0, 0.5, 1] as const;
+export type TeacherMark = (typeof TEACHER_MARKS)[number];
 
 export interface WordCompletionPayload extends Common {
 	type: 'word_completion';

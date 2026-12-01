@@ -17,6 +17,7 @@ import {
 	type ClozeMode,
 	type Difficulty,
 	type ItemType,
+	type Marking,
 	type NumericForm
 } from './payload.js';
 import { validateItem } from './schema.js';
@@ -381,7 +382,25 @@ function cloze(cells: Cells): Built {
 
 // ---- Short Answer, Word Completion -----------------------------------------
 
+/** Who marks it, by the names the builder gives them. Left empty, it is marked against its answers. */
+const MARKINGS: [string, Marking][] = [
+	['Automatically', 'key'],
+	['By the Teacher', 'teacher']
+];
+const MARKING_WORDS = new Map<string, Marking>([
+	['', 'key'],
+	...MARKINGS.map(([name, marking]): [string, Marking] => [name.toLowerCase(), marking])
+]);
+
 function shortAnswer(cells: Cells): Built {
+	const marking = MARKING_WORDS.get(cells.marked.toLowerCase());
+	if (!marking) return refuse('marked', m.practice_import_marked());
+	// A question holds what it is marked against in one way, and nothing of the other.
+	if (marking === 'teacher') {
+		if (cells.answers) refuse('answers', m.practice_import_answers_unused());
+		return { own: { marking, model_answer: cells.model }, column: () => 'model' };
+	}
+	if (cells.model) refuse('model', m.practice_import_model_unused());
 	return { own: { accepted_answers: list(cells.answers) }, column: () => 'answers' };
 }
 
@@ -771,15 +790,33 @@ export const QUESTION_SHEETS: QuestionSheet[] = [
 		columns: [
 			...asked(),
 			{ key: 'answers', header: 'Accepted Answers', width: 32, required: true },
+			{
+				key: 'marked',
+				header: 'Marked',
+				width: 16,
+				choices: MARKINGS.map(([name]) => name)
+			},
+			{ key: 'model', header: 'Model Answer', width: 40 },
 			...FILING
 		],
 		samples: [
 			{
 				question: 'Which gas do plants take in from the air?',
-				answers: 'carbon dioxide | CO2'
+				answers: 'carbon dioxide | CO2',
+				marked: 'Automatically'
+			},
+			{
+				question: 'Explain why a wet shirt dries faster on a windy day.',
+				marked: 'By the Teacher',
+				model:
+					'Moving air carries water vapour away from the shirt, so the water evaporates faster.'
 			}
 		],
-		notes: [`Accepted Answers holds every answer you accept, ${PIPE}.`],
+		notes: [
+			'Marked is Automatically or By the Teacher. Left empty, it is Automatically. The yellow rows show one of each.',
+			`Automatically: Accepted Answers holds every answer you accept, ${PIPE}. The Model Answer column is not used.`,
+			'By the Teacher: pupils write their answer out and a teacher of their classroom marks it. Model Answer holds what the teacher marks against. The Accepted Answers column is not used.'
+		],
 		build: shortAnswer
 	},
 	{

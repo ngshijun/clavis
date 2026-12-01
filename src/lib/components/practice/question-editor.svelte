@@ -223,7 +223,7 @@
 			<!-- How an answer is marked is said with the fields that set the answer. -->
 			<p class={[hint, 'flex items-center gap-1.5']}>
 				<InfoIcon class="size-3.5 shrink-0" aria-hidden="true" />
-				{ITEM_KINDS[type].marking()}
+				{ITEM_KINDS[type].marking(draft.payload)}
 			</p>
 		</div>
 
