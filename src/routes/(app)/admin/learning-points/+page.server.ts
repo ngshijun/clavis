@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		listLearningPoints(locals.supabase),
 		listCurriculum(locals.supabase)
 	]);
-	return { points, grades };
+	return { points, grades, wide: true };
 };
 
 const idSchema = z.object({ id: z.guid() });
