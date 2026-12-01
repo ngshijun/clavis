@@ -116,9 +116,15 @@
 			{/if}
 		</header>
 
+		<!--
+			`relative`: what is placed out of the flow inside a page, such as the words kept for
+			a screen reader, is placed against the scroll region and scrolls with it. Placed
+			against the inset, it would make the inset taller than the window, and bringing a
+			row near the foot of a page into view would then move the header off it.
+		-->
 		<div
 			bind:this={scroller}
-			class="@container/page flex min-h-0 flex-1 flex-col overflow-y-auto"
+			class="@container/page relative flex min-h-0 flex-1 flex-col overflow-y-auto"
 			style:--pinned-toolbar="{scrollRegion.pinnedHeight}px"
 			onscroll={() => (scrollRegion.scrollTop = scroller?.scrollTop ?? 0)}
 		>
