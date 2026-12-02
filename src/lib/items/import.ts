@@ -3,7 +3,7 @@ import { imagePaths } from '#lib/item-images.js';
 import { MAX_LEARNING_POINT_NAME_CHARS } from '#lib/learning-points.js';
 import { m } from '#lib/paraglide/messages.js';
 import { passageKey, validatePassage } from '#lib/passage.js';
-import { MAX_ENTRIES, MAX_IMAGE_PATH_CHARS, MAX_PASSAGE_TITLE_CHARS } from './limits.js';
+import { MAX_ENTRIES, MAX_IMAGE_PATH_CHARS, MAX_MARKS, MAX_PASSAGE_TITLE_CHARS } from './limits.js';
 import { DIFFICULTIES, type Difficulty, type ItemPayload } from './payload.js';
 import { contentKey } from './same.js';
 import { validateItem } from './schema.js';
@@ -67,6 +67,11 @@ export interface CandidateQuestion {
 	 * the question is imported.
 	 */
 	learningPoints: string[];
+	/**
+	 * In a paper's workbook, where every question names its topic and its
+	 * marks: the id of the pool the question is filed in, and what it is worth.
+	 */
+	filed?: { pool: string; marks: number };
 }
 
 export interface Candidates {
@@ -93,6 +98,8 @@ export interface ImportReview {
 	passages: number;
 	/** How many rows are left out because the stage already asks the same. */
 	duplicates: number;
+	/** Of a paper's workbook: how many of the ready rows the pool already holds, which the paper takes as they are. */
+	pooled?: number;
 	/** The learning points the rows name that the stage's topic does not have yet, by name. */
 	newPoints: string[];
 	problems: ImportProblem[];
@@ -124,6 +131,8 @@ export interface ImportPlan {
 		difficulty: Difficulty;
 		place: PlannedPlace;
 		learningPoints: string[];
+		/** What it is worth, where the workbook says. */
+		marks?: number;
 	}[];
 	/** How many candidates are left out because the stage, or an earlier row, asks the same. */
 	duplicates: number;
@@ -166,10 +175,10 @@ export function planImport(candidates: Candidates, stored: Stored): ImportPlan {
 
 	return {
 		passages,
-		questions: fresh.map(({ payload, difficulty, passage, learningPoints }) => {
+		questions: fresh.map(({ payload, difficulty, passage, learningPoints, filed }) => {
 			const place = passage === null ? null : places.get(passage);
 			if (place === undefined) throw new Error(`No passage of the import has the title ${passage}`);
-			return { payload, difficulty, place, learningPoints };
+			return { payload, difficulty, place, learningPoints, ...(filed && { marks: filed.marks }) };
 		}),
 		duplicates: candidates.questions.length - fresh.length,
 		kept: { passages: joined, questions: fresh }
@@ -203,7 +212,8 @@ const postedSchema = z.object({
 				passage: z.string().max(MAX_PASSAGE_TITLE_CHARS).nullable(),
 				learningPoints: z
 					.array(z.string().trim().toLowerCase().min(1).max(MAX_LEARNING_POINT_NAME_CHARS))
-					.max(MAX_ENTRIES)
+					.max(MAX_ENTRIES),
+				filed: z.object({ pool: z.guid(), marks: z.int().min(1).max(MAX_MARKS) }).optional()
 			})
 		)
 		.max(MAX_IMPORT_QUESTIONS)
@@ -253,7 +263,8 @@ export function checkCandidates(
 			payload: checked.payload,
 			difficulty: question.difficulty,
 			passage,
-			learningPoints: [...new Set(question.learningPoints)]
+			learningPoints: [...new Set(question.learningPoints)],
+			...(question.filed && { filed: question.filed })
 		});
 	}
 	return { passages, questions };

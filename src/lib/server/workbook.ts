@@ -28,15 +28,17 @@ import {
 	EXAMPLE_MARK,
 	exampleRows,
 	PASSAGE_SHEET,
-	README,
 	README_NAME,
 	readRows,
-	SHEETS,
+	STAGE_WORKBOOK,
+	TOPICS_NAME,
 	type Cells,
 	type Pictures,
+	type ReadMe,
 	type RowProblem,
 	type Sheet,
-	type SheetRow
+	type SheetRow,
+	type Workbook
 } from '#lib/items/sheets.js';
 import { m } from '#lib/paraglide/messages.js';
 import { readPictures, type PlacedPicture } from './workbook-pictures.js';
@@ -157,10 +159,13 @@ export type WorkbookReading =
  * The workbook arrives without its pictures. Where each one sits is still in
  * it, and `marks` says which of them can be used; a row names its pictures
  * `upload:<fingerprint>`.
+ *
+ * `expected` says which workbook this is to be: a stage's, or a paper's.
  */
 export async function readWorkbook(
 	file: File,
-	marks: PictureMarks = new Map()
+	marks: PictureMarks = new Map(),
+	expected: Workbook = STAGE_WORKBOOK
 ): Promise<WorkbookReading> {
 	const refusal = fileRefusal(file);
 	if (refusal) return { ok: false, message: refusal };
@@ -178,7 +183,7 @@ export async function readWorkbook(
 
 	const problems: ImportProblem[] = [];
 	const read: { sheet: Sheet; rows: SheetRow[] }[] = [];
-	for (const sheet of SHEETS) {
+	for (const sheet of expected.sheets) {
 		const found = workbook.find((each) => plain(each.sheet) === plain(sheet.name));
 		if (!found) continue;
 		const [written = [], ...rows] = found.data;
@@ -216,7 +221,7 @@ export async function readWorkbook(
 		return { ok: false, message: m.practice_import_no_sheets() };
 	}
 
-	const rows = readRows(read);
+	const rows = readRows(read, expected);
 	if (rows.questionRows > MAX_IMPORT_QUESTIONS) {
 		return {
 			ok: false,
@@ -229,7 +234,7 @@ export async function readWorkbook(
 	}
 	// In the order of the sheets, as a teacher goes through the file.
 	const place = (problem: ImportProblem) =>
-		SHEETS.findIndex((sheet) => sheet.name === problem.sheet);
+		expected.sheets.findIndex((sheet) => sheet.name === problem.sheet);
 	return {
 		ok: true,
 		candidates: rows.candidates,
@@ -294,8 +299,11 @@ function passageTitles(): string {
 	return `'${PASSAGE_SHEET.name}'!$${letter}$2:$${letter}$${LAST_ROW}`;
 }
 
+/** The topics on the Topics sheet, as a list a cell of another sheet picks from. */
+const topicNames = (count: number) => `'${TOPICS_NAME}'!$A$1:$A$${count}`;
+
 /** The list each cell of a column is picked from, for the columns that have one. */
-function listsOf(sheet: Sheet): DataValidationRule[] {
+function listsOf(sheet: Sheet, topics: number): DataValidationRule[] {
 	return sheet.columns.flatMap((column, index): DataValidationRule[] => {
 		if (column.choices) {
 			const values = [...column.choices];
@@ -307,6 +315,19 @@ function listsOf(sheet: Sheet): DataValidationRule[] {
 						values,
 						errorTitle: column.header,
 						error: `Pick one from the list: ${values.join(', ')}.`
+					}
+				}
+			];
+		}
+		if (column.topics && topics > 0) {
+			return [
+				{
+					cellRange: below(index + 1),
+					validation: {
+						type: 'list',
+						valuesRange: topicNames(topics),
+						errorTitle: column.header,
+						error: `Pick a topic from the list. The ${TOPICS_NAME} sheet has them all.`
 					}
 				}
 			];
@@ -333,7 +354,7 @@ function listsOf(sheet: Sheet): DataValidationRule[] {
  * in yellow for as long as it begins with the mark that keeps it from being
  * imported, so a row a teacher typed over it is no longer yellow.
  */
-function templateSheet(sheet: Sheet): TemplateSheet {
+function templateSheet(sheet: Sheet, topics: number): TemplateSheet {
 	const columns = sheet.columns.map((column): Column<Cells> => ({
 		header: { value: column.header, ...HEADER },
 		cell: (row) => ({ value: row[column.key] ?? '', type: String, format: '@' }),
@@ -354,20 +375,20 @@ function templateSheet(sheet: Sheet): TemplateSheet {
 				style: EXAMPLE
 			}
 		],
-		dataValidation: listsOf(sheet)
+		dataValidation: listsOf(sheet, topics)
 	};
 }
 
 /** The first sheet: how the file is used, in short parts, then a part for each sheet. */
-function readMeSheet(): TemplateSheet {
+function readMeSheet(readMe: ReadMe): TemplateSheet {
 	const line = (value: string) => [{ value, wrap: true, alignVertical: 'top' as const }];
 	return {
 		sheet: README_NAME,
 		columns: [{ width: 110 }],
 		showGridLines: false,
 		data: [
-			[{ value: README.title, fontWeight: 'bold', fontSize: 16 }],
-			...README.parts.flatMap(({ heading, lines }) => [
+			[{ value: readMe.title, fontWeight: 'bold', fontSize: 16 }],
+			...readMe.parts.flatMap(({ heading, lines }) => [
 				[],
 				[{ value: heading, ...HEADER }],
 				...lines.map(line)
@@ -376,9 +397,27 @@ function readMeSheet(): TemplateSheet {
 	};
 }
 
-/** The empty workbook a teacher downloads: the Read me, a sheet a type, and the passages. */
-export async function writeTemplate(): Promise<Buffer> {
-	return writeExcelFile([readMeSheet(), ...SHEETS.map(templateSheet)], {
-		features: [dataValidation, textColumns]
-	}).toBuffer();
+/** The sheet of a paper's template that lists the subject's topics, one a row, for a Topic cell to pick from. */
+function topicsSheet(topics: string[]): TemplateSheet {
+	return {
+		sheet: TOPICS_NAME,
+		columns: [{ width: 48 }],
+		data: topics.map((name) => [{ value: name, type: String, format: '@' }])
+	};
+}
+
+/**
+ * The empty workbook a teacher downloads: the Read me, a sheet a type, and
+ * the passages. A paper's ends with the topics of its subject.
+ */
+export async function writeTemplate(workbook: Workbook = STAGE_WORKBOOK): Promise<Buffer> {
+	const { sheets, readMe, topics } = workbook;
+	return writeExcelFile(
+		[
+			readMeSheet(readMe),
+			...sheets.map((sheet) => templateSheet(sheet, topics.length)),
+			...(topics.length > 0 ? [topicsSheet(topics)] : [])
+		],
+		{ features: [dataValidation, textColumns] }
+	).toBuffer();
 }

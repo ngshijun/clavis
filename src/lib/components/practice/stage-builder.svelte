@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { afterNavigate, beforeNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
 	import UploadIcon from '@lucide/svelte/icons/upload';
@@ -490,7 +491,19 @@
 </div>
 
 {#if importing}
-	<ImportDialog stage={name} onimported={imported} onclosed={() => (importing = false)} />
+	<ImportDialog
+		words={{
+			title: m.practice_import_title(),
+			description: m.practice_import_description({ stage: name }),
+			duplicates: m.practice_import_duplicates_hint(),
+			newPoints: m.practice_import_new_points_hint(),
+			problems: m.practice_import_problems_hint(),
+			none: m.practice_import_done_none()
+		}}
+		template={resolve('admin/practice/import-template.xlsx')}
+		onimported={imported}
+		onclosed={() => (importing = false)}
+	/>
 {/if}
 
 <DeleteDialog

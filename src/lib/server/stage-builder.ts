@@ -1,13 +1,7 @@
 import { error, fail, type Actions, type RequestEvent } from '@sveltejs/kit';
 import * as z from 'zod';
 import { imagePaths } from '#lib/item-images.js';
-import {
-	checkCandidates,
-	newPoints,
-	planImport,
-	type ImportReview,
-	type Stored
-} from '#lib/items/import.js';
+import { checkCandidates, newPoints, planImport, type ImportReview } from '#lib/items/import.js';
 import { MAX_ENTRIES, MAX_MARKS } from '#lib/items/limits.js';
 import { DIFFICULTIES } from '#lib/items/payload.js';
 import { validateItem, type ItemIssue } from '#lib/items/schema.js';
@@ -21,7 +15,6 @@ import {
 	deleteQuestion,
 	discardImportPictures,
 	duplicateQuestion,
-	getStage,
 	importRows,
 	QUESTION_ORDERS,
 	reorderPassageQuestions,
@@ -31,10 +24,14 @@ import {
 	setLearningPoints,
 	setQuestionOrder,
 	storeImportPicture,
-	type StageKind,
-	type StageRows
+	type StageKind
 } from '#lib/server/practice.js';
-import { inStageFolder } from '#lib/server/stage-pictures.js';
+import {
+	freePictures,
+	pictureMarksSchema,
+	readStored,
+	type StoredStage
+} from '#lib/server/stage-import.js';
 import { readWorkbook } from '#lib/server/workbook.js';
 
 /**
@@ -74,8 +71,6 @@ const savePassageSchema = z.object({
 	/** The passage's title, text and picture, as JSON. */
 	passage: z.string()
 });
-/** The fingerprint of each picture of a workbook that can be used, by the picture's name in the file. */
-const marksSchema = z.record(z.string().max(200), z.string().regex(/^[0-9a-f]{32}$/));
 /**
  * What a Save posted, checked again as if the editor had not: the JSON under
  * `written`, which `validate` finds complete and tidies, and the file of each
@@ -107,47 +102,11 @@ async function readSave<T>(
 /** How many times an import is planned before it gives up on a stage that keeps changing under it. */
 const IMPORT_ATTEMPTS = 3;
 
-/**
- * What the stage holds now, as an import looks at it: the questions a row may
- * repeat and the passages a row's passage may already be. With it come the
- * names of the learning points the stage's topic has, against which a row's
- * new ones are told, and the ids of what was read, by which the database
- * knows the stage again.
- */
-async function storedIn(
-	{ locals, params }: BuilderEvent,
-	kind: StageKind
-): Promise<Stored & { learningPoints: string[]; seen: StageRows }> {
-	const stage = await getStage(locals.supabase, params.subjectId, params.stageId, kind);
-	if (!stage) error(404, 'Stage not found');
-	const passages = stage.entries.filter((entry) => entry.kind === 'passage');
-	const questions = stage.entries.flatMap((entry) =>
-		entry.kind === 'passage' ? entry.questions : [entry]
-	);
-	return {
-		questions: questions.map((each) => each.payload),
-		seen: {
-			passages: passages.map((each) => each.id),
-			questions: questions.map((each) => each.id)
-		},
-		passages: passages.map(({ id, title, body, imagePath }) => ({
-			id,
-			title,
-			body,
-			image_path: imagePath
-		})),
-		learningPoints: stage.learningPoints.map((point) => point.name)
-	};
-}
-
-/**
- * Whether a picture may become a new row's: it is in the stage's folder and
- * no row of the stage names it. A picture stored for an import is such a one
- * until the import is made.
- */
-function freePictures(stageId: string, stored: Stored): (path: string) => boolean {
-	const taken = new Set(imagePaths(stored));
-	return (path) => inStageFolder(stageId, path) && !taken.has(path);
+/** What the stage holds now, as an import looks at it. */
+async function storedIn({ locals, params }: BuilderEvent, kind: StageKind): Promise<StoredStage> {
+	const stored = await readStored(locals.supabase, params.subjectId, params.stageId, kind);
+	if (!stored) error(404, 'Stage not found');
+	return stored;
 }
 
 /** The form actions of a page that builds a stage of one kind. */
@@ -305,9 +264,9 @@ export const builderActions = (kind: StageKind) =>
 		review: async (event) => {
 			const form = await event.request.formData();
 			const file = form.get('file');
-			let marks: z.infer<typeof marksSchema>;
+			let marks: z.infer<typeof pictureMarksSchema>;
 			try {
-				marks = marksSchema.parse(JSON.parse(String(form.get('pictures'))));
+				marks = pictureMarksSchema.parse(JSON.parse(String(form.get('pictures'))));
 			} catch {
 				return fail(400, { message: m.error_unexpected() });
 			}

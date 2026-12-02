@@ -11,6 +11,7 @@ import {
 	type ImportProblem
 } from './import.js';
 import { newId } from './kinds.js';
+import { MAX_MARKS } from './limits.js';
 import {
 	DIFFICULTIES,
 	TRUE_FALSE_WORDS,
@@ -57,6 +58,8 @@ export interface Column {
 	choices?: readonly string[];
 	/** The cell holds the title of a passage, which the template offers a list of. */
 	passages?: boolean;
+	/** The cell holds the name of a topic, which the template offers a list of. */
+	topics?: boolean;
 }
 
 export interface Sheet {
@@ -86,6 +89,12 @@ export interface QuestionSheet extends Sheet {
 	/** Label a Picture has no sheet: its labels are put on the picture, which a sheet cannot do. */
 	type: Exclude<ItemType, 'label_picture'>;
 	build: (cells: Cells, pictures: Pictures) => Built;
+	/**
+	 * On a sheet of a paper's workbook, whose rows each name a Topic and their
+	 * Marks: the pool of each topic of the paper's subject, by the topic's name
+	 * as `titleKey` has it.
+	 */
+	pools?: Map<string, string>;
 }
 
 /** What is wrong with a row, and the header of the column it is wrong in, if it is one column's. */
@@ -170,6 +179,26 @@ const PASSAGE: Column = { key: 'passage', header: 'Passage', width: 28, passages
 const LEARNING_POINTS: Column = { key: 'learning_points', header: 'Learning Points', width: 32 };
 
 const FILING: Column[] = [DIFFICULTY, TIP, PASSAGE, LEARNING_POINTS];
+
+/** The two columns every question sheet of a paper's workbook ends with. */
+const TOPIC: Column = { key: 'topic', header: 'Topic', width: 28, required: true, topics: true };
+const MARKS: Column = { key: 'marks', header: 'Marks', width: 8 };
+
+/** The pool of the topic a Topic cell names. */
+function poolOf(pools: Map<string, string>, cell: string): string {
+	if (cell === '') refuse('topic', m.paper_upload_topic_required());
+	return pools.get(titleKey(cell)) ?? refuse('topic', m.paper_upload_topic_unknown({ name: cell }));
+}
+
+/** What a question is worth, as its Marks cell has it. Left empty, it is 1. */
+function marksOf(cell: string): number {
+	if (cell === '') return 1;
+	const marks = Number(cell);
+	if (!Number.isInteger(marks) || marks < 1 || marks > MAX_MARKS) {
+		refuse('marks', m.paper_upload_marks({ max: MAX_MARKS }));
+	}
+	return marks;
+}
 
 /** Left empty, a question is of medium difficulty. */
 const DIFFICULTY_WORDS = new Map<string, Difficulty>([
@@ -1016,67 +1045,129 @@ export function exampleRows(sheet: Sheet): Cells[] {
 
 /** The name of the template's first sheet, which only explains the others and is never read. */
 export const README_NAME = 'Read me';
+/** The name of the sheet of a paper's template that lists the subject's topics, for a Topic cell to pick from. */
+export const TOPICS_NAME = 'Topics';
 
 /**
- * What the Read me sheet says: a title, then short parts a teacher can find
+ * What a Read me sheet says: a title, then short parts a teacher can find
  * her way in, the last of them one for each sheet.
  */
-export const README: { title: string; parts: { heading: string; lines: string[] }[] } = {
-	title: 'Importing practice questions into Clavis',
-	parts: [
-		{
-			heading: 'How it works',
-			lines: [
-				'1. Open the sheet for the type of question you want. Leave the other sheets as they are.',
-				'2. Type one question in each row, under the yellow example.',
-				'3. Save the file, then choose it under Import in Clavis.',
-				'4. Clavis shows what the file adds and which rows to fix. Nothing is added until you confirm.'
-			]
-		},
-		{
-			heading: 'Good to know',
-			lines: [
-				`A yellow row that begins with “${EXAMPLE_MARK}” shows how a row is filled in. It is never imported. A sheet whose rows are written in more than one way has one for each.`,
-				'Keep the header row as it is. A file whose columns were renamed, added or removed is not taken.',
-				'A cell that shows a small arrow has a list. Pick from it.',
-				'Difficulty left empty is Medium. Tip, Passage and Learning Points are optional.',
-				'Learning Points takes names with | or a comma between them: Counting | Place value. A name the stage’s topic does not have yet is shown to you as a new learning point before anything is added.',
-				'A tip is shown in the result to a pupil who gets the question wrong.',
-				'Start from this template: its cells keep 3/4 and 7:30 as you type them.',
-				'A question the stage already has is left out, so importing a file twice adds nothing twice.',
-				`One file holds up to ${MAX_IMPORT_QUESTIONS} questions.`,
-				'Label a Picture has no sheet. It is made in Clavis.'
-			]
-		},
-		{
-			heading: 'Formatting',
-			lines: [
-				'The question, the tips and a passage’s Text can be formatted with these marks:',
-				'**bold**    *italic*    ++underline++    ~~strikethrough~~',
-				'A line that starts with “- ” is a bulleted list item, and one that starts with “1. ” a numbered one.',
-				'Put \\ before a mark to keep it as it is: 2\\*3 stays 2*3.'
-			]
-		},
-		{
-			heading: 'Pictures',
-			lines: [
-				'A picture goes in a Picture column, in the row of its question.',
-				'In Excel: select the cell, then Insert, Pictures, Place in Cell.',
-				'A Picture cell holds the picture only. The words go in the column before it.',
-				'PNG, JPEG, WebP and GIF pictures can be used.'
-			]
-		},
-		{
-			heading: 'Questions that share a passage',
-			lines: [
-				`1. Write the passage once on the ${PASSAGE_SHEET.name} sheet.`,
-				'2. In the Passage column of each of its questions, pick its title from the list.',
-				'The questions of one passage may be on different sheets. They follow the passage in the order of the sheets, then of the rows.'
-			]
-		},
-		...SHEETS.map((sheet) => ({ heading: sheet.name, lines: sheet.notes }))
-	]
+export interface ReadMe {
+	title: string;
+	parts: { heading: string; lines: string[] }[];
+}
+
+/** The Read me of a workbook of `sheets`: a stage's import, or a paper's upload. */
+function readMe(sheets: Sheet[], paper: boolean): ReadMe {
+	return {
+		title: paper ? 'Uploading a paper to Clavis' : 'Importing practice questions into Clavis',
+		parts: [
+			{
+				heading: 'How it works',
+				lines: [
+					'1. Open the sheet for the type of question you want. Leave the other sheets as they are.',
+					'2. Type one question in each row, under the yellow example.',
+					paper
+						? '3. Save the file, then open the paper in Clavis and choose the file under Upload.'
+						: '3. Save the file, then choose it under Import in Clavis.',
+					'4. Clavis shows what the file adds and which rows to fix. Nothing is added until you confirm.'
+				]
+			},
+			{
+				heading: 'Good to know',
+				lines: [
+					`A yellow row that begins with “${EXAMPLE_MARK}” shows how a row is filled in. It is never imported. A sheet whose rows are written in more than one way has one for each.`,
+					'Keep the header row as it is. A file whose columns were renamed, added or removed is not taken.',
+					'A cell that shows a small arrow has a list. Pick from it.',
+					'Difficulty left empty is Medium. Tip, Passage and Learning Points are optional.',
+					...(paper
+						? [
+								`Topic is where the question is filed in the subject’s pool. Pick it from the list; the ${TOPICS_NAME} sheet has them all.`,
+								`Marks is what the question is worth, from 1 to ${MAX_MARKS}. Left empty it is 1.`,
+								'The questions join the paper in the order of the sheets, then of the rows. Put them in order on the paper in Clavis.'
+							]
+						: []),
+					`Learning Points takes names with | or a comma between them: Counting | Place value. A name the ${paper ? 'question' : 'stage'}’s topic does not have yet is shown to you as a new learning point before anything is added.`,
+					'A tip is shown in the result to a pupil who gets the question wrong.',
+					'Start from this template: its cells keep 3/4 and 7:30 as you type them.',
+					paper
+						? 'A question the pool already has is not added a second time: the paper takes the pool’s, with the marks it has there.'
+						: 'A question the stage already has is left out, so importing a file twice adds nothing twice.',
+					`One file holds up to ${MAX_IMPORT_QUESTIONS} questions.`,
+					'Label a Picture has no sheet. It is made in Clavis.'
+				]
+			},
+			{
+				heading: 'Formatting',
+				lines: [
+					'The question, the tips and a passage’s Text can be formatted with these marks:',
+					'**bold**    *italic*    ++underline++    ~~strikethrough~~',
+					'A line that starts with “- ” is a bulleted list item, and one that starts with “1. ” a numbered one.',
+					'Put \\ before a mark to keep it as it is: 2\\*3 stays 2*3.'
+				]
+			},
+			{
+				heading: 'Pictures',
+				lines: [
+					'A picture goes in a Picture column, in the row of its question.',
+					'In Excel: select the cell, then Insert, Pictures, Place in Cell.',
+					'A Picture cell holds the picture only. The words go in the column before it.',
+					'PNG, JPEG, WebP and GIF pictures can be used.'
+				]
+			},
+			{
+				heading: 'Questions that share a passage',
+				lines: [
+					`1. Write the passage once on the ${PASSAGE_SHEET.name} sheet.`,
+					'2. In the Passage column of each of its questions, pick its title from the list.',
+					'The questions of one passage may be on different sheets. They follow the passage in the order of the sheets, then of the rows.',
+					...(paper ? ['The questions of one passage have one Topic.'] : [])
+				]
+			},
+			...sheets.map((sheet) => ({ heading: sheet.name, lines: sheet.notes }))
+		]
+	};
+}
+
+/**
+ * A workbook as its template is written and as it is read back: its sheets,
+ * its Read me, and the names a Topic cell is picked from.
+ */
+export interface Workbook {
+	sheets: Sheet[];
+	readMe: ReadMe;
+	topics: string[];
+}
+
+/** The workbook that is imported into one stage. */
+export const STAGE_WORKBOOK: Workbook = {
+	sheets: SHEETS,
+	readMe: readMe(SHEETS, false),
+	topics: []
 };
+
+/**
+ * The workbook that is uploaded as a paper of a subject with these topics:
+ * the stage's, with a Topic and Marks on every question.
+ */
+export function paperWorkbook(topics: { name: string; poolId: string }[]): Workbook {
+	// Of two topics with one name, the first is the one the name means.
+	const pools = new Map(topics.toReversed().map((topic) => [titleKey(topic.name), topic.poolId]));
+	const filed = { topic: topics[0]?.name ?? '', marks: '1' };
+	const sheets: Sheet[] = [
+		...QUESTION_SHEETS.map((sheet): QuestionSheet => ({
+			...sheet,
+			columns: [...sheet.columns, TOPIC, MARKS],
+			samples: [
+				{ ...sheet.samples[0], ...filed },
+				...sheet.samples.slice(1).map((sample) => ({ ...sample, ...filed }))
+			],
+			pools
+		})),
+		PASSAGE_SHEET
+	];
+	return { sheets, readMe: readMe(sheets, true), topics: topics.map((topic) => topic.name) };
+}
 
 // ---- Reading rows ----------------------------------------------------------
 
@@ -1097,6 +1188,9 @@ function whole(sheet: Sheet, cells: Cells): Cells {
  * A row names its learning points by their names, in any capitals. A name
  * the stage's topic does not have yet is not a mistake of the row: the
  * review shows it as a new learning point, for a typo to be caught there.
+ *
+ * A row of a paper's workbook also names its topic, which must be one of the
+ * subject's, and may say what it is worth.
  */
 export function readQuestionRow(
 	sheet: QuestionSheet,
@@ -1118,6 +1212,11 @@ export function readQuestionRow(
 			);
 		}
 
+		const filed = sheet.pools && {
+			pool: poolOf(sheet.pools, cells.topic),
+			marks: marksOf(cells.marks)
+		};
+
 		const built = sheet.build(cells, pictures);
 		const checked = validateItem({
 			type: sheet.type,
@@ -1138,7 +1237,8 @@ export function readQuestionRow(
 				payload: checked.payload,
 				difficulty,
 				passage: cells.passage ? titleKey(cells.passage) : null,
-				learningPoints
+				learningPoints,
+				...(filed && { filed })
 			}
 		};
 	} catch (cause) {
@@ -1211,8 +1311,13 @@ const reasonOf = ({ column, message }: RowProblem) =>
  *
  * `questionRows` counts every question row, good or not, which is what the
  * limit on a workbook is about.
+ *
+ * `workbook` says which sheets these are: a stage's, or a paper's.
  */
-export function readRows(sheets: { sheet: Sheet; rows: SheetRow[] }[]): {
+export function readRows(
+	sheets: { sheet: Sheet; rows: SheetRow[] }[],
+	workbook: Workbook = STAGE_WORKBOOK
+): {
 	candidates: Candidates;
 	problems: ImportProblem[];
 	questionRows: number;
@@ -1251,7 +1356,9 @@ export function readRows(sheets: { sheet: Sheet; rows: SheetRow[] }[]): {
 	}
 
 	const questions: CandidateQuestion[] = [];
-	for (const sheet of QUESTION_SHEETS) {
+	/** In a paper's workbook: the pool the questions of each passage are filed in, which its first question says. */
+	const passagePools = new Map<string, string>();
+	for (const sheet of workbook.sheets.filter((each): each is QuestionSheet => 'build' in each)) {
 		for (const row of rowsOf(sheet)) {
 			questionRows += 1;
 			const refused = (problem: RowProblem) =>
@@ -1275,6 +1382,19 @@ export function readRows(sheets: { sheet: Sheet; rows: SheetRow[] }[]): {
 						: m.practice_import_passage_unknown(written)
 				});
 				continue;
+			}
+			const { filed } = read.question;
+			if (title !== null && filed) {
+				// A passage is one pool's, so its questions cannot be filed under two topics.
+				const pool = passagePools.get(title) ?? filed.pool;
+				if (pool !== filed.pool) {
+					refused({
+						column: headerOf(sheet, 'topic'),
+						message: m.paper_upload_passage_topic({ title: row.cells.passage })
+					});
+					continue;
+				}
+				passagePools.set(title, pool);
 			}
 			questions.push(read.question);
 		}

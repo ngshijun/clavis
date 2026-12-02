@@ -5,6 +5,7 @@ import { assessmentSubjectPath, assessmentTrail } from '#lib/navigation.js';
 import { m } from '#lib/paraglide/messages.js';
 import { resolvePath } from '#lib/paths.js';
 import { formValues, unexpected } from '#lib/server/forms.js';
+import { uploadActions } from '#lib/server/paper-upload.js';
 import {
 	deletePaper,
 	getPaper,
@@ -19,7 +20,7 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * One platform paper: its questions in order, and the pool they are picked
- * from. Only an admin reaches the page, and the database lets only an admin
+ * from or uploaded into. Only an admin reaches the page, and the database lets only an admin
  * change a platform paper, and nobody once it has been given out.
  */
 export const load: PageServerLoad = async ({ locals, params }) => {
@@ -56,6 +57,9 @@ async function setQuestions(locals: App.Locals, paperId: string, form: FormData)
 }
 
 export const actions: Actions = {
+	/** A workbook uploaded as the paper's questions: review, picture, import and discard. */
+	...uploadActions,
+
 	/** The paper's title and time limit. */
 	save: async ({ request, locals, params }) => {
 		const parsed = paperSchema.safeParse(formValues(await request.formData()));

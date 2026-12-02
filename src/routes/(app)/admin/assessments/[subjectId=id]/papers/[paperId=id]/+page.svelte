@@ -1,12 +1,14 @@
 <script lang="ts">
 	import { flip } from 'svelte/animate';
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
 	import ListChecksIcon from '@lucide/svelte/icons/list-checks';
 	import LockIcon from '@lucide/svelte/icons/lock';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import UploadIcon from '@lucide/svelte/icons/upload';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { dragHandleZone } from 'svelte-dnd-action';
 	import EmptyState from '#lib/components/app/empty-state.svelte';
@@ -14,6 +16,7 @@
 	import RecordHeader from '#lib/components/app/record-header.svelte';
 	import PaperFormDialog from '#lib/components/papers/paper-form-dialog.svelte';
 	import QuestionPicker from '#lib/components/papers/question-picker.svelte';
+	import ImportDialog from '#lib/components/practice/import-dialog.svelte';
 	import PassageIcon from '#lib/components/practice/passage-icon.svelte';
 	import QuestionLine from '#lib/components/practice/question-line.svelte';
 	import DragHandle from '#lib/components/rows/drag-handle.svelte';
@@ -28,14 +31,16 @@
 	import { postAction } from '#lib/form-actions.js';
 	import { MAX_PAPER_QUESTIONS } from '#lib/items/papers.js';
 	import { itemSummary } from '#lib/items/text.js';
+	import { paperTemplatePath } from '#lib/navigation.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { resolvePath } from '#lib/paths.js';
 	import type { PageProps } from './$types';
 
 	/**
 	 * A platform paper: what it is called and how long it allows, and its
 	 * questions in the order they are sat. They are picked from the subject's
-	 * pool, put in order by dragging and taken out again; each change is
-	 * saved at once. Questions on one passage are sat together, where the
+	 * pool or uploaded as a workbook, which adds them to the pool as well, put
+	 * in order by dragging and taken out again; each change is saved at once. Questions on one passage are sat together, where the
 	 * first of them stands. Once the paper has been given out in a classroom
 	 * it is no longer changed, so everyone sits the same paper.
 	 */
@@ -55,6 +60,7 @@
 	const full = $derived(paper.questions.length >= MAX_PAPER_QUESTIONS);
 
 	let picking = $state(false);
+	let uploading = $state(false);
 	let editing = $state(false);
 	let saving = $state(false);
 
@@ -79,8 +85,16 @@
 	let deleting = $state(false);
 </script>
 
+{#snippet upload()}
+	<Button variant="outline" disabled={full} onclick={() => (uploading = true)}>
+		<UploadIcon data-icon="inline-start" />
+		{m.paper_upload()}
+	</Button>
+{/snippet}
+
 {#snippet actions()}
 	{#if open}
+		{@render upload()}
 		<Button disabled={full || data.pool.length === 0} onclick={() => (picking = true)}>
 			<PlusIcon data-icon="inline-start" />
 			{m.paper_add_questions()}
@@ -133,11 +147,14 @@
 			? m.paper_pool_empty_description()
 			: m.paper_empty_description()}
 	>
-		{#if data.pool.length > 0}
-			<Button onclick={() => (picking = true)}>
-				<PlusIcon data-icon="inline-start" />
-				{m.paper_add_questions()}
-			</Button>
+		{#if open}
+			{@render upload()}
+			{#if data.pool.length > 0}
+				<Button onclick={() => (picking = true)}>
+					<PlusIcon data-icon="inline-start" />
+					{m.paper_add_questions()}
+				</Button>
+			{/if}
 		{/if}
 	</EmptyState>
 {:else}
@@ -219,6 +236,22 @@
 		adding={saving}
 		onadd={add}
 		onclosed={() => (picking = false)}
+	/>
+{/if}
+
+{#if uploading}
+	<ImportDialog
+		words={{
+			title: m.paper_upload_title(),
+			description: m.paper_upload_description({ paper: paper.title }),
+			duplicates: m.paper_upload_duplicates_hint(),
+			newPoints: m.paper_upload_new_points_hint(),
+			problems: m.paper_upload_problems_hint(),
+			none: m.paper_upload_done_none()
+		}}
+		template={resolvePath(paperTemplatePath(paper.subjectId))}
+		onimported={invalidateAll}
+		onclosed={() => (uploading = false)}
 	/>
 {/if}
 

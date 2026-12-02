@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { ActionResult } from '$app/forms';
-	import { resolve } from '$app/paths';
 	import CircleCheckIcon from '@lucide/svelte/icons/circle-check';
 	import CopyIcon from '@lucide/svelte/icons/copy';
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import FileIcon from '@lucide/svelte/icons/file';
 	import FileSpreadsheetIcon from '@lucide/svelte/icons/file-spreadsheet';
+	import LibraryIcon from '@lucide/svelte/icons/library';
 	import TagIcon from '@lucide/svelte/icons/tag';
 	import TriangleAlertIcon from '@lucide/svelte/icons/triangle-alert';
 	import UploadIcon from '@lucide/svelte/icons/upload';
@@ -26,6 +26,7 @@
 		type ImportProblem,
 		type ImportReview
 	} from '#lib/items/import.js';
+	import { poolOf } from '#lib/items/paper-import.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { cn } from '#lib/utils.js';
 	import { readyPictures, splitWorkbook } from '#lib/workbook.js';
@@ -33,10 +34,12 @@
 	import { chips, hint } from './styles.js';
 
 	/**
-	 * Importing an Excel workbook into the stage, in two steps. The first sends
-	 * the file to be read and shows what it would add; the second adds it. The
-	 * workbook is read on the server only: this page shows what comes back and
-	 * hands the ready rows back.
+	 * Importing an Excel workbook, in two steps. The first sends the file to be
+	 * read and shows what it would add; the second adds it. The workbook is
+	 * read on the server only: this page shows what comes back and hands the
+	 * ready rows back. It is a stage's import and a paper's upload alike: the
+	 * page it is on has the actions (review, picture, import, discard) and says
+	 * in `words` what is imported into.
 	 *
 	 * The pictures are the page's part. A workbook with pictures is too large
 	 * to send whole, so the page takes them out before it sends the workbook,
@@ -51,12 +54,26 @@
 	 * corners. What is only words stands 8px further in (`px-2`).
 	 */
 	let {
-		stage,
+		words,
+		template,
 		onimported,
 		onclosed
 	}: {
-		/** The name of the stage the questions go into. */
-		stage: string;
+		/** What the dialog says that depends on where the questions go. */
+		words: {
+			title: string;
+			description: string;
+			/** Of the rows left out because they are there already. */
+			duplicates: string;
+			/** Of the learning points the rows name that are new. */
+			newPoints: string;
+			/** Of the rows that need fixing. */
+			problems: string;
+			/** When the import added nothing. */
+			none: string;
+		};
+		/** The address of the empty workbook to start from. */
+		template: string;
 		/** Brings the page up to date once questions were added. */
 		onimported: () => Promise<void>;
 		onclosed: () => void;
@@ -121,21 +138,28 @@
 				icon: TagIcon,
 				tone: 'text-warning',
 				title: m.practice_import_new_points({ count: review.newPoints.length }),
-				detail: m.practice_import_new_points_hint()
+				detail: words.newPoints
+			},
+			(review.pooled ?? 0) > 0 && {
+				key: 'pooled',
+				icon: LibraryIcon,
+				tone: 'text-muted-foreground',
+				title: m.paper_upload_pooled({ count: review.pooled ?? 0 }),
+				detail: m.paper_upload_pooled_hint()
 			},
 			review.duplicates > 0 && {
 				key: 'duplicates',
 				icon: CopyIcon,
 				tone: 'text-muted-foreground',
 				title: m.practice_import_duplicates({ count: review.duplicates }),
-				detail: m.practice_import_duplicates_hint()
+				detail: words.duplicates
 			},
 			review.problems.length > 0 && {
 				key: 'problems',
 				icon: TriangleAlertIcon,
 				tone: 'text-destructive',
 				title: m.practice_import_problems({ count: review.problems.length }),
-				detail: m.practice_import_problems_hint()
+				detail: words.problems
 			}
 		].filter((outcome) => outcome !== false);
 	});
@@ -211,12 +235,16 @@
 		chooseButton?.focus();
 	}
 
-	/** Stores one picture a row names for the stage, and answers with where; null if it could not be. */
-	async function upload(named: string): Promise<string | null> {
+	/**
+	 * Stores one picture a row names, and answers with where; null if it could
+	 * not be. A row of a paper's workbook says which pool its pictures are for.
+	 */
+	async function upload(named: string, pool: string | undefined): Promise<string | null> {
 		const file = files.get(uploadKey(named) ?? '');
 		if (!file) return null;
 		const form = new FormData();
 		form.set('file', file);
+		if (pool) form.set('pool', pool);
 		const result = await postAction('?/picture', form);
 		return result.type === 'success' && typeof result.data?.path === 'string'
 			? result.data.path
@@ -238,8 +266,9 @@
 			while (!failed && next < all.length) {
 				const index = next++;
 				const placed: Record<string, string> = {};
+				const pool = poolOf(rows, all[index]);
 				for (const named of imagePaths(all[index])) {
-					const path = await upload(named);
+					const path = await upload(named, pool);
 					if (path === null) {
 						failed = true;
 						return;
@@ -292,7 +321,7 @@
 				open = false;
 				// The list shows what was added, so only an import that added nothing is said: when
 				// the same review is sent twice, the stage has it all by then.
-				if (added === 0) toast.info(m.practice_import_done_none());
+				if (added === 0) toast.info(words.none);
 			} else {
 				refusal = refusalOf(result) ?? m.error_unexpected();
 				// With no answer the import may yet go through, and its pictures are then its questions'.
@@ -314,8 +343,8 @@
 		interactOutsideBehavior={busy ? 'ignore' : 'close'}
 	>
 		<Dialog.Header class="px-2 pt-2">
-			<Dialog.Title>{m.practice_import_title()}</Dialog.Title>
-			<Dialog.Description>{m.practice_import_description({ stage })}</Dialog.Description>
+			<Dialog.Title>{words.title}</Dialog.Title>
+			<Dialog.Description>{words.description}</Dialog.Description>
 		</Dialog.Header>
 
 		<FormRefusal message={refusal} class="rounded-lg" />
@@ -386,12 +415,7 @@
 				</Item.Content>
 				<Item.Actions>
 					<!-- A plain download: the router leaves a link with `download` to the browser. -->
-					<Button
-						variant="outline"
-						size="sm"
-						href={resolve('admin/practice/import-template.xlsx')}
-						download
-					>
+					<Button variant="outline" size="sm" href={template} download>
 						<DownloadIcon data-icon="inline-start" />
 						{m.practice_import_template()}
 					</Button>

@@ -5,10 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { MAX_IMPORT_QUESTIONS, MAX_WORKBOOK_BYTES } from '#lib/items/import.js';
 import {
 	exampleRows,
+	paperWorkbook,
 	PASSAGE_SHEET,
 	QUESTION_SHEETS,
 	README_NAME,
 	SHEETS,
+	TOPICS_NAME,
 	type Sheet
 } from '#lib/items/sheets.js';
 import { m } from '#lib/paraglide/messages.js';
@@ -540,6 +542,110 @@ describe('readWorkbook, with pictures', () => {
 				reason: m.practice_import_at_column({
 					column: 'Picture',
 					message: m.practice_import_picture_words()
+				})
+			}
+		]);
+	});
+});
+
+describe('a paper’s workbook', () => {
+	const paper = paperWorkbook([
+		{ name: 'Plants', poolId: 'pool-plants' },
+		{ name: 'Animals', poolId: 'pool-animals' }
+	]);
+	const sheet = (name: string) => {
+		const found = paper.sheets.find((each) => each.name === name);
+		if (!found) throw new Error(`No sheet ${name}`);
+		return found;
+	};
+	const shortPaper = sheet('Short Answer');
+	const numberPaper = sheet('Number');
+
+	async function readPaper(sheets: Record<string, SheetData>) {
+		const reading = await readWorkbook(await workbook(sheets), new Map(), paper);
+		if (!reading.ok) throw new Error(reading.message);
+		return reading;
+	}
+
+	it('has a Topic and Marks on every question sheet, and lists the subject’s topics', async () => {
+		const sheets = await readExcelFile(await writeTemplate(paper));
+		expect(sheets.map((each) => each.sheet)).toEqual([
+			README_NAME,
+			...paper.sheets.map((each) => each.name),
+			TOPICS_NAME
+		]);
+		for (const each of QUESTION_SHEETS) {
+			const [header] = sheets.find((written) => written.sheet === each.name)?.data ?? [];
+			expect(header.slice(-2)).toEqual(['Topic', 'Marks']);
+		}
+		expect(sheets.at(-1)?.data).toEqual([['Plants'], ['Animals']]);
+	});
+
+	it('is refused as it was downloaded, and its template is not a stage’s', async () => {
+		const template = file(await writeTemplate(paper));
+		expect(await readWorkbook(template, new Map(), paper)).toEqual({
+			ok: false,
+			message: m.practice_import_empty()
+		});
+		expect(await readWorkbook(template)).toMatchObject({ ok: false });
+	});
+
+	it('files a row in the pool of the topic it names, with its marks', async () => {
+		const reading = await readPaper({
+			'Short Answer': [
+				headers(shortPaper),
+				rowOf(shortPaper, { Question: 'One?', Topic: ' animals ', Marks: '3' }),
+				rowOf(shortPaper, { Question: 'Two?', Topic: 'Plants', Marks: null })
+			]
+		});
+		expect(reading.problems).toEqual([]);
+		expect(reading.candidates.questions.map((each) => each.filed)).toEqual([
+			{ pool: 'pool-animals', marks: 3 },
+			{ pool: 'pool-plants', marks: 1 }
+		]);
+	});
+
+	it('says which rows name no topic of the subject, or marks a question cannot have', async () => {
+		const reading = await readPaper({
+			'Short Answer': [
+				headers(shortPaper),
+				rowOf(shortPaper, { Question: 'One?', Topic: null }),
+				rowOf(shortPaper, { Question: 'Two?', Topic: 'Rocks' }),
+				rowOf(shortPaper, { Question: 'Three?', Marks: '2.5' }),
+				rowOf(shortPaper, { Question: 'Four?', Marks: '21' })
+			]
+		});
+		const at = (message: string, column: string) =>
+			m.practice_import_at_column({ column, message });
+		expect(reading.candidates.questions).toEqual([]);
+		expect(reading.problems.map((each) => each.reason)).toEqual([
+			at(m.paper_upload_topic_required(), 'Topic'),
+			at(m.paper_upload_topic_unknown({ name: 'Rocks' }), 'Topic'),
+			at(m.paper_upload_marks({ max: 20 }), 'Marks'),
+			at(m.paper_upload_marks({ max: 20 }), 'Marks')
+		]);
+	});
+
+	it('keeps the questions of one passage in one topic', async () => {
+		const reading = await readPaper({
+			'Short Answer': [
+				headers(shortPaper),
+				rowOf(shortPaper, { Question: 'One?', Passage: 'Rain', Topic: 'Plants' })
+			],
+			Number: [
+				headers(numberPaper),
+				rowOf(numberPaper, { Question: 'Two?', Passage: 'Rain', Topic: 'Animals' })
+			],
+			Passages: [headers(PASSAGE_SHEET), ['Rain', null, 'It rains.']]
+		});
+		expect(reading.candidates.questions).toHaveLength(1);
+		expect(reading.problems).toEqual([
+			{
+				sheet: 'Number',
+				row: 2,
+				reason: m.practice_import_at_column({
+					column: 'Topic',
+					message: m.paper_upload_passage_topic({ title: 'Rain' })
 				})
 			}
 		]);

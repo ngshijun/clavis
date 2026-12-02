@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as z from 'zod';
 import type { Database } from '#lib/database.types.js';
+import { imagePaths } from '#lib/item-images.js';
+import type { PaperImportPlan } from '#lib/items/paper-import.js';
 import { DIFFICULTIES, type Difficulty, type ItemPayload } from '#lib/items/payload.js';
 import {
 	MAX_PAPER_MINUTES,
@@ -9,6 +11,7 @@ import {
 	type PaperMix
 } from '#lib/items/papers.js';
 import { m } from '#lib/paraglide/messages.js';
+import { discardImportPictures, type StageRows } from '#lib/server/practice.js';
 import { QUESTION_IMAGES } from '#lib/server/stage-pictures.js';
 
 type Supabase = SupabaseClient<Database>;
@@ -21,7 +24,11 @@ type Supabase = SupabaseClient<Database>;
  * drawn from the pool for one of its teachers.
  */
 
-/** The SQLSTATE a paper function refuses with once the paper has been given out. */
+/**
+ * The SQLSTATE a paper function refuses with once the paper has been given
+ * out. An upload refuses with it too when a pool is not as it was planned
+ * against.
+ */
 const GIVEN_OUT = 'PT409';
 /** The SQLSTATE a paper function refuses with when the pool has nothing to draw. */
 const POOL_EMPTY = 'P0002';
@@ -411,6 +418,84 @@ export async function setPaperQuestions(
 	if (error?.code === GIVEN_OUT) return false;
 	if (error) throw error;
 	return true;
+}
+
+// ---- A platform paper, uploaded ---------------------------------------------
+
+/** A platform paper as an upload looks at it. */
+export interface PaperOutline {
+	subjectId: string;
+	/** Whether it has been given out, and so is no longer changed. */
+	givenOut: boolean;
+	/** The ids of the questions it holds. */
+	held: string[];
+}
+
+/** What an upload needs to know of a platform paper; null when there is no such paper. */
+export async function getPaperOutline(
+	supabase: Supabase,
+	paperId: string
+): Promise<PaperOutline | null> {
+	const { data, error } = await supabase
+		.from('papers')
+		.select('subject_id, assessments (id.count()), paper_questions (question_id)')
+		.eq('id', paperId)
+		.is('classroom_id', null)
+		.maybeSingle();
+	if (error) throw error;
+	return (
+		data && {
+			subjectId: data.subject_id,
+			givenOut: (data.assessments[0]?.count ?? 0) > 0,
+			held: data.paper_questions.map((each) => each.question_id)
+		}
+	);
+}
+
+/**
+ * Adds what an upload plans to the pools and to the end of a platform paper,
+ * and returns how many questions the paper gained. The database does it as
+ * one piece: every pool and the paper are as the upload leaves them, or
+ * nothing is changed.
+ *
+ * `seen` is what each pool held when the plan was made. The answer is null
+ * when a pool holds anything else by then, or the paper has been given out:
+ * whoever calls reads them and plans again.
+ *
+ * `uploaded` are the pictures that were stored for the upload. Those the plan
+ * came to leave out, with the rows that named them, are removed once the
+ * upload is made.
+ */
+export async function importPaperRows(
+	supabase: Supabase,
+	paperId: string,
+	plan: Pick<PaperImportPlan, 'pools' | 'order'>,
+	seen: Map<string, StageRows>,
+	uploaded: string[]
+): Promise<number | null> {
+	const { data, error } = await supabase.rpc('import_paper_rows', {
+		p_paper_id: paperId,
+		// The generated type of a jsonb argument is looser than the plan's own.
+		p_pools: plan.pools.map(({ pool, plan: gained }) => ({
+			stage_id: pool,
+			passages: gained.passages,
+			questions: gained.questions,
+			seen_passages: seen.get(pool)?.passages ?? [],
+			seen_questions: seen.get(pool)?.questions ?? []
+		})) as never,
+		p_order: plan.order
+	});
+	if (error?.code === GIVEN_OUT) return null;
+	if (error) throw error;
+
+	const named = imagePaths(
+		plan.pools.map(({ plan: gained }) => [gained.passages, gained.questions])
+	);
+	await discardImportPictures(
+		supabase,
+		uploaded.filter((path) => !named.includes(path))
+	);
+	return data;
 }
 
 // ---- A classroom's own paper, drawn from the pool ----------------------------
