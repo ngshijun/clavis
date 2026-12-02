@@ -17,6 +17,13 @@ export { QUESTION_IMAGES };
 
 type Supabase = SupabaseClient<Database>;
 
+/**
+ * What a stage is for: a stop on its topic's path that pupils practise, or
+ * the topic's assessment pool, which papers draw their questions from and
+ * practice never shows. Both hold questions and passages the same way.
+ */
+export type StageKind = 'practice' | 'pool';
+
 export const QUESTION_ORDERS = ['fixed', 'random'] as const;
 /** Whether pupils get a stage's questions in the builder's order or shuffled. */
 export type QuestionOrder = (typeof QUESTION_ORDERS)[number];
@@ -43,7 +50,8 @@ export interface PracticeGrade {
  * Every subject under its grade level, with how much practice it holds.
  *
  * Questions are counted by their id: the column that holds their answers cannot
- * be selected, and PostgREST's plain `count` reads every column.
+ * be selected, and PostgREST's plain `count` reads every column. They are
+ * counted stage by stage, since a subject's questions include its pools'.
  */
 export async function listPracticeSubjects(supabase: Supabase): Promise<PracticeGrade[]> {
 	const { data, error } = await supabase
@@ -51,9 +59,9 @@ export async function listPracticeSubjects(supabase: Supabase): Promise<Practice
 		.select(
 			`id, name,
 			subjects (id, name, cover_image_path,
-				topics (stages (id)),
-				questions (id.count()))`
+				topics (stages (id, questions (id.count()))))`
 		)
+		.eq('subjects.topics.stages.kind', 'practice')
 		.order('display_order')
 		.order('created_at')
 		.order('display_order', { referencedTable: 'subjects' })
@@ -64,16 +72,19 @@ export async function listPracticeSubjects(supabase: Supabase): Promise<Practice
 	return data.map((grade) => ({
 		id: grade.id,
 		name: grade.name,
-		subjects: grade.subjects.map((subject) => ({
-			id: subject.id,
-			name: subject.name,
-			coverUrl: subject.cover_image_path
-				? covers.getPublicUrl(subject.cover_image_path).data.publicUrl
-				: null,
-			topicCount: subject.topics.length,
-			stageCount: subject.topics.reduce((sum, topic) => sum + topic.stages.length, 0),
-			questionCount: subject.questions[0]?.count ?? 0
-		}))
+		subjects: grade.subjects.map((subject) => {
+			const stages = subject.topics.flatMap((topic) => topic.stages);
+			return {
+				id: subject.id,
+				name: subject.name,
+				coverUrl: subject.cover_image_path
+					? covers.getPublicUrl(subject.cover_image_path).data.publicUrl
+					: null,
+				topicCount: subject.topics.length,
+				stageCount: stages.length,
+				questionCount: stages.reduce((sum, stage) => sum + (stage.questions[0]?.count ?? 0), 0)
+			};
+		})
 	}));
 }
 
@@ -113,6 +124,7 @@ export async function getSubjectStages(
 				stages (id, name, questions (id.count())))`
 		)
 		.eq('id', subjectId)
+		.eq('topics.stages.kind', 'practice')
 		.order('display_order', { referencedTable: 'topics' })
 		.order('created_at', { referencedTable: 'topics' })
 		.order('display_order', { referencedTable: 'topics.stages' })
@@ -140,6 +152,7 @@ export async function getClassroomSubjectStages(
 					stages (id, name, questions (id.count()))))`
 		)
 		.eq('id', classroomId)
+		.eq('subjects.topics.stages.kind', 'practice')
 		.order('display_order', { referencedTable: 'subjects.topics' })
 		.order('created_at', { referencedTable: 'subjects.topics' })
 		.order('display_order', { referencedTable: 'subjects.topics.stages' })
@@ -232,6 +245,8 @@ export interface LearningPoint {
 export interface StageQuestion {
 	id: string;
 	difficulty: Difficulty;
+	/** What the question is worth on a paper. Practice gives every question one mark. */
+	marks: number;
 	payload: ItemPayload;
 	/** In the order of their names. */
 	learningPoints: LearningPoint[];
@@ -253,6 +268,7 @@ export type StageEntry =
 
 export interface StageDetail {
 	id: string;
+	kind: StageKind;
 	name: string;
 	questionOrder: QuestionOrder;
 	topic: { id: string; name: string };
@@ -267,14 +283,16 @@ export interface StageDetail {
 }
 
 /**
- * A stage with everything the builder shows; null when the subject has no such
- * stage. The questions come through `get_bank_questions`, because the column
- * that holds their answers cannot be selected from the table.
+ * A stage of one kind with everything the builder shows; null when the
+ * subject has no such stage. The questions come through `get_bank_questions`,
+ * because the column that holds their answers cannot be selected from the
+ * table.
  */
 export async function getStage(
 	supabase: Supabase,
 	subjectId: string,
-	stageId: string
+	stageId: string,
+	kind: StageKind
 ): Promise<StageDetail | null> {
 	const [stage, questions, passages, tagged] = await Promise.all([
 		supabase
@@ -287,6 +305,7 @@ export async function getStage(
 						grade_levels!inner (id, name)))`
 			)
 			.eq('id', stageId)
+			.eq('kind', kind)
 			.maybeSingle(),
 		supabase.rpc('get_bank_questions', { p_stage_id: stageId }),
 		supabase
@@ -311,6 +330,7 @@ export async function getStage(
 	const question = (row: (typeof questions.data)[number]): StageQuestion => ({
 		id: row.id,
 		difficulty: row.difficulty,
+		marks: row.marks,
 		// The table's CHECK lets nothing in that is not an item payload.
 		payload: row.payload as unknown as ItemPayload,
 		learningPoints: byName(
@@ -340,6 +360,7 @@ export async function getStage(
 
 	return {
 		id: stage.data.id,
+		kind,
 		name: stage.data.name,
 		questionOrder: stage.data.question_order === 'random' ? 'random' : 'fixed',
 		topic: { id: topic.id, name: topic.name },
@@ -514,6 +535,7 @@ export interface QuestionInput {
 	/** The passage a new question joins; null for one that stands alone. */
 	passageId: string | null;
 	difficulty: Difficulty;
+	marks: number;
 	/** Complete and tidied. A picture not uploaded yet is `upload:<key>`. */
 	payload: ItemPayload;
 }
@@ -541,7 +563,11 @@ export async function saveQuestion(
 		pictures,
 		async (payload) => {
 			// The generated type of a jsonb column is looser than the payload's own.
-			const row = { payload: payload as never, difficulty: input.difficulty };
+			const row = {
+				payload: payload as never,
+				difficulty: input.difficulty,
+				marks: input.marks
+			};
 			if (stored) {
 				const { data, error } = await supabase
 					.from('questions')
@@ -657,6 +683,7 @@ export async function duplicateQuestion(
 				stage_id: stageId,
 				passage_id: stored.passage_id,
 				difficulty: stored.difficulty,
+				marks: stored.marks,
 				payload
 			})
 			.select('id')

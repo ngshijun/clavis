@@ -21,8 +21,8 @@
 		markFigure,
 		stepsOf,
 		type Answers,
+		type Dealt,
 		type Marked,
-		type Run,
 		type RunQuestion
 	} from '#lib/items/run.js';
 	import type { AnswerKey } from '#lib/items/key.js';
@@ -47,24 +47,30 @@
 	 *
 	 * An answer a teacher marks waits until one has. It is then marked on this
 	 * page, by whoever the page lets: see `marker`.
+	 *
+	 * A paper is read back the same way, without the stars: it is marked out
+	 * of what each question is worth, and practice alone earns stars.
 	 */
 	let {
 		run,
 		answers,
 		marked,
+		paper = false,
 		rightAnswers,
 		marker,
 		lead,
 		actions
 	}: {
-		run: Run;
+		run: Dealt;
 		answers: Answers;
 		marked: Marked;
+		/** Whether what was marked is an assessment paper rather than a practice stage. */
+		paper?: boolean;
 		/** The right answer to each question, by its id, when the reader may see them. */
 		rightAnswers?: Record<string, AnswerKey>;
 		/**
 		 * What an answer a teacher marks is marked with, for a reader who may
-		 * mark it. It is given the question and the mark the answer has now.
+		 * mark it. It is given the question and the share of its marks the answer has now.
 		 */
 		marker?: Snippet<[question: RunQuestion, marks: number | null]>;
 		/** What heads the rail, when the page has to say whose run this is. */
@@ -181,7 +187,14 @@
 				</span>
 				{#if result.marks !== null}
 					<span class="ms-auto text-sm font-semibold text-secondary-foreground tabular-nums">
-						{m.run_question_marks({ marks: markFigure(result.marks) })}
+						{#if result.out_of === undefined}
+							{m.run_question_marks({ marks: markFigure(result.marks) })}
+						{:else}
+							{m.stars_score({
+								marks: markFigure(result.marks * result.out_of),
+								total: result.out_of
+							})}
+						{/if}
 					</span>
 				{/if}
 			</div>
@@ -217,7 +230,9 @@
 	{#snippet rail()}
 		{@render lead?.()}
 		<Card.Root class="gap-3 p-4">
-			<StarsRow count={earned} class="gap-1 px-1.5 [&_svg]:size-9 [&_svg]:stroke-[1.5]" />
+			{#if !paper}
+				<StarsRow count={earned} class="gap-1 px-1.5 [&_svg]:size-9 [&_svg]:stroke-[1.5]" />
+			{/if}
 			<div class="flex flex-wrap items-baseline gap-x-2 px-2">
 				<span class="text-3xl leading-none font-extrabold tracking-tight text-primary tabular-nums">
 					{markFigure(marked.marks)}
@@ -226,7 +241,7 @@
 					{m.run_score_of({ total: marked.total })}
 				</span>
 			</div>
-			{#if toNext !== undefined}
+			{#if !paper && toNext !== undefined}
 				<p class="px-2 text-muted-foreground">{m.stars_next({ count: toNext })}</p>
 			{/if}
 			<div class="flex h-2.5 gap-0.5" aria-hidden="true">

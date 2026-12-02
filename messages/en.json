@@ -1238,5 +1238,191 @@
 				"countPlural=other": "{count} answers"
 			}
 		}
-	]
+	],
+	"nav_assessments": "Assessments",
+	"count_papers": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} paper",
+				"countPlural=other": "{count} papers"
+			}
+		}
+	],
+	"count_marks": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} mark",
+				"countPlural=other": "{count} marks"
+			}
+		}
+	],
+	"count_minutes": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} minute",
+				"countPlural=other": "{count} minutes"
+			}
+		}
+	],
+	"assessments_empty_description": "Add grade levels and their subjects in Curriculum first.",
+	"pool_title": "Question pool",
+	"pool_question_count": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} question in the pool",
+				"countPlural=other": "{count} questions in the pool"
+			}
+		}
+	],
+	"pool_no_questions": "No questions in the pool yet",
+	"pool_no_topics_description": "A subject’s pool is filed by topic. Add its topics in Curriculum first.",
+	"pool_empty_description": "Choose a type under Add Question to write the pool’s first question. Papers are made from the questions here; practice never shows them.",
+	"pool_marks_label": "Marks",
+	"papers_title": "Papers",
+	"papers_own": "This classroom’s papers",
+	"papers_platform": "Ready-made papers",
+	"papers_none_title": "No papers yet",
+	"papers_none_teacher": "Have a paper drawn from the question pool by topic, number of questions and difficulty.",
+	"papers_none_pool": "There are no ready-made papers for this subject yet, and its question pool is empty.",
+	"papers_none_manager": "The papers this classroom’s teachers make, and the ready-made ones for its subject, show here.",
+	"paper_new": "New Paper…",
+	"paper_new_title": "New paper",
+	"paper_edit_title": "Edit paper",
+	"paper_form_description": "A student has this long from the moment they start the paper.",
+	"paper_create": "Create Paper",
+	"paper_title_label": "Title",
+	"paper_title_required": "Enter a title for the paper.",
+	"paper_duration_label": "Time limit (minutes)",
+	"paper_duration_invalid": "Enter a whole number of minutes from 5 to 180.",
+	"paper_given_out": "Given out",
+	"paper_given_out_note": "This paper has been given to students, so it can no longer be changed.",
+	"paper_add_questions": "Add Questions…",
+	"paper_empty_description": "Pick this paper’s questions from the subject’s pool.",
+	"paper_pool_empty_description": "This subject’s pool has no questions yet. Write some in the pool first.",
+	"paper_questions_of": "Questions of {name}",
+	"paper_remove_question": "Remove from Paper",
+	"paper_swap_question": "Swap for Another Question",
+	"paper_swap_none": "The pool has no other question for this topic.",
+	"paper_delete_description": "The paper is deleted. The questions stay in the pool.",
+	"paper_deleted": "The paper “{name}” was deleted.",
+	"picker_title": "Add questions from the pool",
+	"picker_topic": "Topic",
+	"picker_every_topic": "Every topic",
+	"picker_any_difficulty": "Any",
+	"picker_none_left": "Every question in the pool is already in this paper.",
+	"picker_no_match": "No questions match. Try another topic, difficulty or word.",
+	"picker_picked": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} picked",
+				"countPlural=other": "{count} picked"
+			}
+		}
+	],
+	"picker_add": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "Add {count} Question",
+				"countPlural=other": "Add {count} Questions"
+			}
+		}
+	],
+	"generate_description": "The questions are drawn from the pool at random. You can swap any of them afterwards.",
+	"generate_topics": "Topics",
+	"generate_count": "Questions",
+	"generate_share": "{wanted} needed · {available} in pool",
+	"generate_mix_invalid": "The three shares must add up to 100%.",
+	"generate_short": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "The pool has only {count} question for these topics, so the paper will have {count}.",
+				"countPlural=other": "The pool has only {count} questions for these topics, so the paper will have {count}."
+			}
+		}
+	],
+	"generate_submit": "Generate Paper",
+	"generate_pool_empty": "The pool has no questions for these topics.",
+	"assessment_kicker": "Assign paper",
+	"assessment_due_hint": "A student can still sit it after this date. It is then marked late. Once assigned, the paper can no longer be changed.",
+	"assessment_handed_in": "Handed in",
+	"assessment_handed_in_of": "{done} of {count} handed in",
+	"assessment_handed_in_on": "Handed in {day}",
+	"assessment_started_on": "Started {day}",
+	"assessment_not_started": "Not started yet",
+	"assessment_results": "Results released",
+	"assessment_released": "Results released",
+	"assessment_view_paper": "View Paper",
+	"assessment_release": "Release Results",
+	"assessment_release_title": "Release the results?",
+	"assessment_release_description": "Every student who has handed in sees their marks and how each question was marked. Students who hand in later see theirs straight away. This cannot be undone.",
+	"assessment_release_unmarked": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "{count} answer is still waiting for your mark and will show as not marked yet. Students see their marks so far. This cannot be undone.",
+				"countPlural=other": "{count} answers are still waiting for your mark and will show as not marked yet. Students see their marks so far. This cannot be undone."
+			}
+		}
+	],
+	"assessment_released_toast": "The results were released.",
+	"assessment_delete_title": "Delete this assessment?",
+	"assessment_delete_description": "“{paper}” comes off the students’ lists, and every sitting of it is deleted with its answers and marks. The paper itself stays.",
+	"assessment_deleted": "The assessment “{paper}” was deleted.",
+	"mark_less": "Half a Mark Less",
+	"mark_more": "Half a Mark More",
+	"mark_give": "Give Marks",
+	"mark_change": "Change Marks",
+	"sit_start": "Start Paper",
+	"sit_continue": "Continue",
+	"sit_start_title": "Start the paper now?",
+	"sit_start_description": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "You have {count} minute from now. The clock cannot be paused, and you can sit this paper only once.",
+				"countPlural=other": "You have {count} minutes from now. The clock cannot be paused, and you can sit this paper only once."
+			}
+		}
+	],
+	"sit_rule_clock": [
+		{
+			"declarations": ["input count", "local countPlural = count: plural"],
+			"selectors": ["countPlural"],
+			"match": {
+				"countPlural=one": "You have {count} minute. The clock starts when you start and does not stop, even if you leave the page.",
+				"countPlural=other": "You have {count} minutes. The clock starts when you start and does not stop, even if you leave the page."
+			}
+		}
+	],
+	"sit_rule_once": "You can sit this paper only once.",
+	"sit_rule_results": "You see your marks when your teacher releases the results.",
+	"sit_time_left": "Time left",
+	"sit_saving": "Saving your answers…",
+	"sit_saved": "Your answers are saved.",
+	"sit_not_saved": "Not saved. Check your connection.",
+	"sit_hand_in": "Hand In",
+	"sit_after": "Your answers are saved as you go.",
+	"sit_sure_title": "Hand in the paper?",
+	"sit_sure_description": "You cannot change your answers after you hand in.",
+	"sit_closed": "Time is up. Your answers can no longer be changed.",
+	"sit_handed_in_title": "Paper handed in",
+	"sit_handed_in_description": "You see your marks here when your teacher releases the results.",
+	"sit_awaiting": "Awaiting results",
+	"sit_back": "Back to Classroom"
 }

@@ -1,6 +1,6 @@
 /**
- * A run: one stage dealt out for a pupil to answer from start to finish, and
- * what comes back when every answer has been marked.
+ * A run: one stage, or one assessment paper, dealt out for a pupil to answer
+ * from start to finish, and what comes back when every answer has been marked.
  */
 import type { ItemResponse, ServedItem } from './served.js';
 
@@ -8,6 +8,8 @@ export interface RunQuestion {
 	id: string;
 	/** The question's place as the pupil meets it, from 1, counted across passages. */
 	number: number;
+	/** What the question is worth, on a paper. A stage's questions are each worth one mark and say nothing. */
+	marks?: number;
 	item: ServedItem;
 }
 
@@ -22,12 +24,23 @@ export interface RunPassage {
 
 export type RunEntry = ({ kind: 'question' } & RunQuestion) | ({ kind: 'passage' } & RunPassage);
 
-export interface Run {
-	stage: { id: string; name: string; question_order: 'fixed' | 'random' };
+/** What is dealt, whatever it is dealt from: the questions in the order they are met. */
+export interface Dealt {
 	/** How many questions there are. */
 	total: number;
-	/** The stage in the order it is met. */
 	entries: RunEntry[];
+}
+
+/** A stage, dealt. */
+export interface Run extends Dealt {
+	stage: { id: string; name: string; question_order: 'fixed' | 'random' };
+}
+
+/** An assessment paper, dealt. */
+export interface PaperRun extends Dealt {
+	paper: { id: string; title: string; duration_minutes: number };
+	/** What the paper is out of: the marks of its questions. */
+	marks: number;
 }
 
 /**
@@ -50,10 +63,12 @@ export interface MarkedQuestion {
 	 */
 	right: string[];
 	/**
-	 * The share of the question's one mark that was earned, 0 to 1. Null for an
+	 * The share of the question's marks that was earned, 0 to 1. Null for an
 	 * answer that waits for a teacher to mark it, which has earned nothing yet.
 	 */
 	marks: number | null;
+	/** What the question is worth, on a paper; a stage's question is worth one mark and says nothing. */
+	out_of?: number;
 	/** What the pupil is told about an answer short of the whole mark; none for a right one. */
 	tips: string[];
 }
@@ -61,7 +76,7 @@ export interface MarkedQuestion {
 export interface Marked {
 	/** The sum of the questions' marks, as far as they have been marked. */
 	marks: number;
-	/** How many questions there are, at one mark each. */
+	/** What they are out of: a stage's questions at one mark each, a paper's at what each is worth. */
 	total: number;
 	questions: MarkedQuestion[];
 }
@@ -81,7 +96,7 @@ export interface RunStep {
 }
 
 /** A run's questions one after another, in the order they are met. */
-export function stepsOf(run: Run): RunStep[] {
+export function stepsOf(run: Dealt): RunStep[] {
 	return run.entries.flatMap((entry): RunStep[] =>
 		entry.kind === 'question'
 			? [{ question: entry, passage: null }]

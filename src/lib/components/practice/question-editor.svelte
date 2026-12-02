@@ -8,6 +8,7 @@
 	import PassageView from '#lib/components/runner/passage-view.svelte';
 	import QuestionView from '#lib/components/runner/question-view.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Select from '#lib/components/ui/select/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import {
@@ -17,6 +18,7 @@
 		KIND_GROUP_LABELS,
 		KIND_GROUPS
 	} from '#lib/items/kinds.js';
+	import { MAX_MARKS } from '#lib/items/limits.js';
 	import { DIFFICULTIES, ITEM_TYPES, type ItemType } from '#lib/items/payload.js';
 	import { serveItem } from '#lib/items/serve.js';
 	import type { ItemResponse } from '#lib/items/served.js';
@@ -47,6 +49,7 @@
 		passage,
 		learningPoints,
 		makeLearningPoint,
+		marked = false,
 		saving,
 		onsave,
 		onrevert,
@@ -64,6 +67,8 @@
 		learningPoints: LearningPoint[];
 		/** Has the topic offer the learning point of a name, and answers with it. */
 		makeLearningPoint: (name: string) => Promise<LearningPoint | undefined>;
+		/** Whether the question says what it is worth on a paper: one of a pool does. */
+		marked?: boolean;
 		/** Whether a Save is on its way. */
 		saving: boolean;
 		onsave: () => void;
@@ -200,6 +205,26 @@
 						/>
 					</FormField>
 				</div>
+				{#if marked}
+					<div>
+						<FormField label={m.pool_marks_label()} for="{id}-marks">
+							<Input
+								id="{id}-marks"
+								type="number"
+								inputmode="numeric"
+								min={1}
+								max={MAX_MARKS}
+								step={1}
+								class="w-20"
+								bind:value={
+									() => draft.marks,
+									(marks) =>
+										(draft.marks = Math.min(MAX_MARKS, Math.max(1, Math.round(marks) || 1)))
+								}
+							/>
+						</FormField>
+					</div>
+				{/if}
 			</div>
 
 			<FormField label={m.practice_question()} for="{id}-question" error={editor.issue('question')}>

@@ -13,6 +13,7 @@ const source = (payload: DraftSource['payload']): DraftSource => ({
 	id: 'q1',
 	passageId: null,
 	difficulty: 'medium',
+	marks: 1,
 	payload,
 	learningPoints: [{ id: 't1', name: 'plants' }]
 });

@@ -3,10 +3,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '#lib/database.types.js';
 import { sinceAssigned } from '#lib/items/assignments.js';
 import { bestOf } from '#lib/items/stars.js';
-import { studentPath, type StaffRole } from '#lib/navigation.js';
+import { assessmentPath, studentPath, type StaffRole } from '#lib/navigation.js';
 import { resolvePath } from '#lib/paths.js';
+import { getAssessment, listAssessments, reviewAssessment } from './assessments.js';
 import { getAssignment, listAssignments } from './assignments.js';
 import { getClassroomStudent, listClassroomStudents } from './classrooms.js';
+import { getPaper, listClassroomPapers, listPoolTopics } from './papers.js';
 import {
 	classroomPractice,
 	listUnmarked,
@@ -62,16 +64,18 @@ export async function readClass(supabase: Supabase, classroomId: string) {
 }
 
 /**
- * What has been assigned in a classroom and what waits there to be marked,
- * with what assigning more takes: the stages it can be about, the students,
- * and where each stands on each stage.
+ * What has been assigned in a classroom, stages to practise and papers to
+ * sit, and what waits there to be marked, with what assigning more practice
+ * takes: the stages it can be about, the students, and where each stands on
+ * each stage.
  */
 export async function readOverview(supabase: Supabase, classroomId: string) {
-	const [read, assignments] = await Promise.all([
+	const [read, assignments, assessments] = await Promise.all([
 		readClass(supabase, classroomId),
-		listAssignments(supabase, [classroomId])
+		listAssignments(supabase, [classroomId]),
+		listAssessments(supabase, [classroomId])
 	]);
-	return { ...read, assignments };
+	return { ...read, assignments, assessments };
 }
 
 /** One student of a classroom, with their practice there. */
@@ -183,3 +187,110 @@ export type OverviewRead = Awaited<ReturnType<typeof readOverview>>;
 export type StudentRead = Awaited<ReturnType<typeof readStudent>>;
 export type AssignmentRead = Awaited<ReturnType<typeof readAssignment>>;
 export type SessionRead = Awaited<ReturnType<typeof readSession>>;
+
+// ---- Assessments -------------------------------------------------------------
+
+/** The classroom a page is of, as far as reading its papers takes. */
+type OfClassroom = { id: string; subjectId: string };
+
+/**
+ * The papers a classroom can be given, its own and the platform's, with what
+ * having another drawn takes: the pool of its subject, topic by topic.
+ */
+export async function readPapers(supabase: Supabase, classroom: OfClassroom) {
+	const [papers, topics] = await Promise.all([
+		listClassroomPapers(supabase, classroom),
+		listPoolTopics(supabase, classroom.subjectId)
+	]);
+	return { papers, topics };
+}
+
+/**
+ * One paper a classroom can be given, with its questions and their answers,
+ * where it has been given out there, and the students it can be given to.
+ */
+export async function readPaper(supabase: Supabase, classroom: OfClassroom, paperId: string) {
+	const [paper, topics, students, assessments] = await Promise.all([
+		getPaper(supabase, paperId),
+		listPoolTopics(supabase, classroom.subjectId),
+		listClassroomStudents(supabase, classroom.id),
+		listAssessments(supabase, [classroom.id])
+	]);
+	// A paper of another classroom, or of another subject, is none of this classroom's.
+	if (
+		!paper ||
+		paper.subjectId !== classroom.subjectId ||
+		(paper.classroomId !== null && paper.classroomId !== classroom.id)
+	) {
+		error(404, 'Paper not found');
+	}
+
+	return {
+		paper,
+		topics: topics.map(({ id, name }) => ({ id, name })),
+		students,
+		assessments: assessments.filter((assessment) => assessment.paper.id === paper.id),
+		title: paper.title
+	};
+}
+
+/**
+ * One assessment of a classroom: every student it was given to, in the
+ * roster's order, with where their sitting stands.
+ */
+export async function readAssessment(
+	supabase: Supabase,
+	classroomId: string,
+	assessmentId: string
+) {
+	const [assessment, students] = await Promise.all([
+		getAssessment(supabase, classroomId, assessmentId),
+		listClassroomStudents(supabase, classroomId)
+	]);
+	if (!assessment) error(404, 'Assessment not found');
+
+	const sittings = new Map(assessment.sittings.map((sitting) => [sitting.studentId, sitting]));
+	const rows = students.flatMap((student) => {
+		const sitting = sittings.get(student.id);
+		return sitting ? [{ id: student.id, name: student.name, ...sitting }] : [];
+	});
+
+	return { assessment, rows, title: assessment.paper.title };
+}
+
+/**
+ * One student's sitting of an assessment, handed in, as the classroom's
+ * staff read and mark it. The database hands a sitting to its classroom's
+ * staff; the address has to name the classroom it is of as well.
+ */
+export async function readSitting(
+	supabase: Supabase,
+	role: StaffRole,
+	named: { classroomId: string; assessmentId: string; studentId: string }
+) {
+	const [student, assessment, review] = await Promise.all([
+		getClassroomStudent(supabase, named.classroomId, named.studentId),
+		getAssessment(supabase, named.classroomId, named.assessmentId),
+		reviewAssessment(supabase, named.assessmentId, named.studentId)
+	]);
+	if (!student || !assessment || !review || review.classroomId !== named.classroomId) {
+		error(404, 'Sitting not found');
+	}
+
+	const back = resolvePath(assessmentPath(role, named.classroomId, assessment.id));
+	return {
+		student,
+		review,
+		imageBase: questionImageBase(supabase),
+		back,
+		trail: [{ label: assessment.paper.title, href: back }],
+		title: student.name,
+		// The run's frame holds itself to the width a question reads well at.
+		wide: true
+	};
+}
+
+export type PapersRead = Awaited<ReturnType<typeof readPapers>>;
+export type PaperRead = Awaited<ReturnType<typeof readPaper>>;
+export type AssessmentRead = Awaited<ReturnType<typeof readAssessment>>;
+export type SittingRead = Awaited<ReturnType<typeof readSitting>>;

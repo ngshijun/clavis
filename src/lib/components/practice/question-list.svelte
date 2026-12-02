@@ -30,7 +30,8 @@
 	 *
 	 * Its head says what the stage holds, how many questions and how many of
 	 * each difficulty, and holds the order pupils get them in: a setting of the
-	 * stage, kept beside the list it orders.
+	 * stage, kept beside the list it orders. A pool is served in no order of
+	 * its own, and has no such setting.
 	 */
 	let {
 		stageId,
@@ -46,7 +47,8 @@
 	}: {
 		stageId: string;
 		entries: StageEntry[];
-		order: QuestionOrder;
+		/** The order pupils get the questions in; undefined for a pool, which has none. */
+		order: QuestionOrder | undefined;
 		/** Asks for the stage's questions to be served in another order. */
 		onorder: (order: QuestionOrder) => void;
 		/** What a stored picture's path is appended to, to get its public URL. */
@@ -133,7 +135,7 @@
 	 * zone on the page, so a zone turned off here would turn off the lists that
 	 * are dragged inside the editor too.
 	 */
-	const sortable = $derived(order === 'fixed' && !needle);
+	const sortable = $derived(order !== 'random' && !needle);
 
 	/** Shows a passage's questions in the order a drag has them in. */
 	function arrange(passageId: string, questions: StageQuestion[]) {
@@ -312,15 +314,17 @@
 				{/each}
 			</span>
 		</div>
-		<Segmented
-			bind:value={() => order, onorder}
-			options={orders}
-			label={m.practice_order_label()}
-			class="grid w-full grid-cols-2"
-		/>
-		<p class={cn(hint, 'px-3')}>
-			{order === 'fixed' ? m.practice_caption_fixed() : m.practice_caption_random()}
-		</p>
+		{#if order}
+			<Segmented
+				bind:value={() => order, onorder}
+				options={orders}
+				label={m.practice_order_label()}
+				class="grid w-full grid-cols-2"
+			/>
+			<p class={cn(hint, 'px-3')}>
+				{order === 'fixed' ? m.practice_caption_fixed() : m.practice_caption_random()}
+			</p>
+		{/if}
 	</div>
 
 	<!-- The rows scroll under the head, which says what the whole list is. -->

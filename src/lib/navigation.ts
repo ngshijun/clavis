@@ -3,6 +3,7 @@ import { resolve } from '$app/paths';
 import type { Path } from '$app/types';
 import Building2Icon from '@lucide/svelte/icons/building-2';
 import ClipboardListIcon from '@lucide/svelte/icons/clipboard-list';
+import FileTextIcon from '@lucide/svelte/icons/file-text';
 import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
 import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
 import ListTreeIcon from '@lucide/svelte/icons/list-tree';
@@ -127,6 +128,71 @@ export function stageTrail(stage: {
 	];
 }
 
+/**
+ * The assessments home with one grade level's subjects showing. The grade
+ * level is in the query, as it is on the practice home.
+ */
+export function assessmentsGradeHref(gradeId: string): string {
+	return `${resolve('admin/assessments')}?grade=${gradeId}`;
+}
+
+/** A subject's assessments: its platform papers, and its pool topic by topic. */
+export function assessmentSubjectPath(subjectId: string): Path {
+	return `admin/assessments/${subjectId}`;
+}
+
+/** One topic's pool: its questions and the builder. */
+export function poolPath(subjectId: string, stageId: string): Path {
+	return `admin/assessments/${subjectId}/pool/${stageId}`;
+}
+
+/** One platform paper: its questions, picked from the pool. */
+export function platformPaperPath(subjectId: string, paperId: string): Path {
+	return `admin/assessments/${subjectId}/papers/${paperId}`;
+}
+
+/** The pages a subject's pool or paper sits under: its grade level and its subject. */
+export function assessmentTrail(subject: {
+	id: string;
+	name: string;
+	grade: { id: string; name: string };
+}): Crumb[] {
+	return [
+		{ label: subject.grade.name, href: assessmentsGradeHref(subject.grade.id) },
+		{ label: subject.name, href: resolvePath(assessmentSubjectPath(subject.id)) }
+	];
+}
+
+/** A classroom's papers: the ones its staff can give out. */
+export function classroomPapersPath(role: StaffRole, classroomId: string): Path {
+	return `${role}/classrooms/${classroomId}/assessments`;
+}
+
+/** One paper, as a classroom's staff read it before it is given out. */
+export function classroomPaperPath(role: StaffRole, classroomId: string, paperId: string): Path {
+	return `${role}/classrooms/${classroomId}/assessments/papers/${paperId}`;
+}
+
+/** One paper given out in a classroom, as its staff follow it. */
+export function assessmentPath(role: StaffRole, classroomId: string, assessmentId: string): Path {
+	return `${role}/classrooms/${classroomId}/assessments/${assessmentId}`;
+}
+
+/** One student's sitting of an assessment, as the classroom's staff read and mark it. */
+export function sittingPath(
+	role: StaffRole,
+	classroomId: string,
+	assessmentId: string,
+	studentId: string
+): Path {
+	return `${role}/classrooms/${classroomId}/assessments/${assessmentId}/students/${studentId}`;
+}
+
+/** An assessment a student was given in one of their classrooms: to sit, and then to read back. */
+export function ownAssessmentPath(classroomId: string, assessmentId: string): Path {
+	return `student/classrooms/${classroomId}/assessments/${assessmentId}`;
+}
+
 /** A stage for a student to practise in one of their classrooms. */
 export function classroomStagePath(classroomId: string, stageId: string): Path {
 	return `student/classrooms/${classroomId}/practice/${stageId}`;
@@ -146,8 +212,8 @@ export function classroomSessionPath(classroomId: string, sessionId: string): Pa
  * The pages inside a classroom, in the order they are offered: the tabs under
  * its banner. The first is the classroom's own address. Everyone's classroom
  * opens on what has been assigned there, then its practice; its staff have
- * its students after that, and a manager, who keeps its rosters, its
- * teachers too.
+ * the papers they can give out and its students after that, and a manager,
+ * who keeps its rosters, its teachers too.
  */
 export function classroomSections(role: ClassroomRole, classroomId: string): NavItem[] {
 	const sections: NavItem[] = [
@@ -156,11 +222,18 @@ export function classroomSections(role: ClassroomRole, classroomId: string): Nav
 	];
 	if (role === 'student') return sections;
 
-	sections.push({
-		label: m.section_students,
-		href: classroomStudentsPath(role, classroomId),
-		icon: UsersIcon
-	});
+	sections.push(
+		{
+			label: m.nav_assessments,
+			href: classroomPapersPath(role, classroomId),
+			icon: FileTextIcon
+		},
+		{
+			label: m.section_students,
+			href: classroomStudentsPath(role, classroomId),
+			icon: UsersIcon
+		}
+	);
 	if (role === 'manager') {
 		sections.push({
 			label: m.section_teachers,
@@ -207,6 +280,7 @@ export function navItems(role: Role): NavItem[] {
 			{ label: m.nav_dashboard, href: homePath(role), icon: LayoutDashboardIcon },
 			{ label: m.nav_organizations, href: 'admin/organizations', icon: Building2Icon },
 			{ label: m.nav_practice, href: 'admin/practice', icon: TargetIcon },
+			{ label: m.nav_assessments, href: 'admin/assessments', icon: FileTextIcon },
 			{ label: m.nav_learning_points, href: 'admin/learning-points', icon: TagsIcon }
 		];
 	}

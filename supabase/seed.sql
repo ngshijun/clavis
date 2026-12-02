@@ -1507,4 +1507,55 @@ WHERE assignment_id = 'd1000000-0000-4000-8000-000000000001'
   AND session_id IS NOT NULL;
 
 
+-- ╔═══════════════════════════════════════════════════════════════════════════╗
+-- ║ 12. ASSESSMENTS                                                          ║
+-- ╚═══════════════════════════════════════════════════════════════════════════╝
+-- Every topic has a pool, made with it. Each is filled here with copies of
+-- the topic's practice questions that stand on no passage. A copy shows the practice question's own pictures. Each is worth
+-- 1 to 3 marks by its difficulty, and one a teacher marks is worth 4.
+--
+-- What to look for afterwards:
+--   Admin > Assessments      Year 1 Math has questions in two pools and one paper of ten
+--                            questions, 30 minutes
+--   Ms Lee, Group A          the platform paper is hers to assign; she can
+--                            have a paper of her own drawn from the pool
+
+INSERT INTO public.questions (stage_id, payload, difficulty, marks)
+SELECT
+  pool.id,
+  q.payload,
+  q.difficulty,
+  CASE
+    WHEN q.payload->>'marking' = 'teacher' THEN 4
+    WHEN q.difficulty = 'high' THEN 3
+    WHEN q.difficulty = 'medium' THEN 2
+    ELSE 1
+  END
+FROM public.questions q
+JOIN public.stages sg ON sg.id = q.stage_id AND sg.kind = 'practice'
+JOIN public.stages pool ON pool.topic_id = sg.topic_id AND pool.kind = 'pool'
+WHERE q.passage_id IS NULL
+ORDER BY sg.display_order, q.display_order;
+
+INSERT INTO public.papers (id, subject_id, title, duration_minutes, created_by)
+VALUES (
+  'e2000000-0000-4000-8000-000000000001',
+  '9d077a3d-b673-4760-9c44-218f0f25b2b1',
+  'Mid-Year Paper 1',
+  30,
+  '00000000-0000-0000-0000-000000000001'
+);
+
+INSERT INTO public.paper_questions (paper_id, question_id, "position")
+SELECT 'e2000000-0000-4000-8000-000000000001', picked.id, picked.place
+FROM (
+  SELECT q.id, row_number() OVER (ORDER BY sg.topic_id, q.difficulty, q.display_order) AS place
+  FROM public.questions q
+  JOIN public.stages sg ON sg.id = q.stage_id AND sg.kind = 'pool'
+  JOIN public.topics t ON t.id = sg.topic_id
+  WHERE t.subject_id = '9d077a3d-b673-4760-9c44-218f0f25b2b1'
+) AS picked
+WHERE picked.place <= 10;
+
+
 COMMIT;

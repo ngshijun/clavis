@@ -58,6 +58,8 @@ export interface DraftSource {
 	/** The passage the question is on, if any. */
 	passageId: string | null;
 	difficulty: Difficulty;
+	/** What the question is worth on a paper. */
+	marks: number;
 	payload: ItemPayload;
 	learningPoints: LearningPoint[];
 }
@@ -87,6 +89,7 @@ export class Draft {
 
 	payload: ItemPayload;
 	difficulty: Difficulty;
+	marks: number;
 	/** What the question teaches, of what its topic has to choose from. */
 	learningPoints: LearningPoint[];
 	/**
@@ -103,6 +106,7 @@ export class Draft {
 		this.uploads = new Uploads(imageBase);
 		this.payload = $state(structuredClone(source.payload));
 		this.difficulty = $state(source.difficulty);
+		this.marks = $state(source.marks);
 		this.learningPoints = $state([...source.learningPoints]);
 		this.#stored = this.#fingerprint();
 	}
@@ -110,6 +114,7 @@ export class Draft {
 	#fingerprint(): string {
 		return fingerprint({
 			difficulty: this.difficulty,
+			marks: this.marks,
 			payload: this.payload,
 			// The order they were chosen in is not a difference.
 			learningPoints: this.learningPoints.map((point) => point.id).sort()

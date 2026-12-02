@@ -23,6 +23,160 @@ export type Database = {
 	};
 	public: {
 		Tables: {
+			assessment_answers: {
+				Row: {
+					assessment_id: string;
+					id: string;
+					marks: number | null;
+					out_of: number;
+					question_id: string | null;
+					response: Json | null;
+					selected_options: number[] | null;
+					student_id: string;
+					text_answer: string | null;
+				};
+				Insert: {
+					assessment_id: string;
+					id?: string;
+					marks?: number | null;
+					out_of: number;
+					question_id?: string | null;
+					response?: Json | null;
+					selected_options?: number[] | null;
+					student_id: string;
+					text_answer?: string | null;
+				};
+				Update: {
+					assessment_id?: string;
+					id?: string;
+					marks?: number | null;
+					out_of?: number;
+					question_id?: string | null;
+					response?: Json | null;
+					selected_options?: number[] | null;
+					student_id?: string;
+					text_answer?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'assessment_answers_attempt_fkey';
+						columns: ['assessment_id', 'student_id'];
+						isOneToOne: false;
+						referencedRelation: 'assessment_attempts';
+						referencedColumns: ['assessment_id', 'student_id'];
+					},
+					{
+						foreignKeyName: 'assessment_answers_question_id_fkey';
+						columns: ['question_id'];
+						isOneToOne: false;
+						referencedRelation: 'questions';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			assessment_attempts: {
+				Row: {
+					answers: Json | null;
+					assessment_id: string;
+					classroom_id: string;
+					marks: number | null;
+					seen_at: string | null;
+					started_at: string | null;
+					student_id: string;
+					submitted_at: string | null;
+					total: number | null;
+				};
+				Insert: {
+					answers?: Json | null;
+					assessment_id: string;
+					classroom_id: string;
+					marks?: number | null;
+					seen_at?: string | null;
+					started_at?: string | null;
+					student_id: string;
+					submitted_at?: string | null;
+					total?: number | null;
+				};
+				Update: {
+					answers?: Json | null;
+					assessment_id?: string;
+					classroom_id?: string;
+					marks?: number | null;
+					seen_at?: string | null;
+					started_at?: string | null;
+					student_id?: string;
+					submitted_at?: string | null;
+					total?: number | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'assessment_attempts_assessment_fkey';
+						columns: ['assessment_id', 'classroom_id'];
+						isOneToOne: false;
+						referencedRelation: 'assessments';
+						referencedColumns: ['id', 'classroom_id'];
+					},
+					{
+						foreignKeyName: 'assessment_attempts_student_fkey';
+						columns: ['classroom_id', 'student_id'];
+						isOneToOne: false;
+						referencedRelation: 'classroom_students';
+						referencedColumns: ['classroom_id', 'student_id'];
+					}
+				];
+			};
+			assessments: {
+				Row: {
+					assigned_by: string | null;
+					classroom_id: string;
+					created_at: string;
+					due_at: string | null;
+					id: string;
+					paper_id: string;
+					released_at: string | null;
+				};
+				Insert: {
+					assigned_by?: string | null;
+					classroom_id: string;
+					created_at?: string;
+					due_at?: string | null;
+					id?: string;
+					paper_id: string;
+					released_at?: string | null;
+				};
+				Update: {
+					assigned_by?: string | null;
+					classroom_id?: string;
+					created_at?: string;
+					due_at?: string | null;
+					id?: string;
+					paper_id?: string;
+					released_at?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'assessments_assigned_by_fkey';
+						columns: ['assigned_by'];
+						isOneToOne: false;
+						referencedRelation: 'profiles';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'assessments_classroom_id_fkey';
+						columns: ['classroom_id'];
+						isOneToOne: false;
+						referencedRelation: 'classrooms';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'assessments_paper_id_fkey';
+						columns: ['paper_id'];
+						isOneToOne: false;
+						referencedRelation: 'papers';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 			assignment_students: {
 				Row: {
 					assignment_id: string;
@@ -297,6 +451,94 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			paper_questions: {
+				Row: {
+					paper_id: string;
+					position: number;
+					question_id: string;
+				};
+				Insert: {
+					paper_id: string;
+					position: number;
+					question_id: string;
+				};
+				Update: {
+					paper_id?: string;
+					position?: number;
+					question_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'paper_questions_paper_id_fkey';
+						columns: ['paper_id'];
+						isOneToOne: false;
+						referencedRelation: 'papers';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'paper_questions_question_id_fkey';
+						columns: ['question_id'];
+						isOneToOne: false;
+						referencedRelation: 'questions';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			papers: {
+				Row: {
+					classroom_id: string | null;
+					created_at: string;
+					created_by: string | null;
+					duration_minutes: number;
+					id: string;
+					subject_id: string;
+					title: string;
+					updated_at: string;
+				};
+				Insert: {
+					classroom_id?: string | null;
+					created_at?: string;
+					created_by?: string | null;
+					duration_minutes: number;
+					id?: string;
+					subject_id: string;
+					title: string;
+					updated_at?: string;
+				};
+				Update: {
+					classroom_id?: string | null;
+					created_at?: string;
+					created_by?: string | null;
+					duration_minutes?: number;
+					id?: string;
+					subject_id?: string;
+					title?: string;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'papers_classroom_id_fkey';
+						columns: ['classroom_id'];
+						isOneToOne: false;
+						referencedRelation: 'classrooms';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'papers_created_by_fkey';
+						columns: ['created_by'];
+						isOneToOne: false;
+						referencedRelation: 'profiles';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'papers_subject_id_fkey';
+						columns: ['subject_id'];
+						isOneToOne: false;
+						referencedRelation: 'subjects';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 			passages: {
 				Row: {
 					body: string;
@@ -548,6 +790,7 @@ export type Database = {
 					display_order: number;
 					grade_level_id: string | null;
 					id: string;
+					marks: number;
 					passage_id: string | null;
 					payload: NonNullable<Json>;
 					stage_id: string;
@@ -560,6 +803,7 @@ export type Database = {
 					display_order?: number;
 					grade_level_id?: string | null;
 					id?: string;
+					marks?: number;
 					passage_id?: string | null;
 					payload: NonNullable<Json>;
 					stage_id: string;
@@ -572,6 +816,7 @@ export type Database = {
 					display_order?: number;
 					grade_level_id?: string | null;
 					id?: string;
+					marks?: number;
 					passage_id?: string | null;
 					payload?: NonNullable<Json>;
 					stage_id?: string;
@@ -614,6 +859,7 @@ export type Database = {
 					created_at: string;
 					display_order: number;
 					id: string;
+					kind: string;
 					name: string;
 					question_order: string;
 					topic_id: string;
@@ -623,6 +869,7 @@ export type Database = {
 					created_at?: string;
 					display_order?: number;
 					id?: string;
+					kind?: string;
 					name: string;
 					question_order?: string;
 					topic_id: string;
@@ -632,6 +879,7 @@ export type Database = {
 					created_at?: string;
 					display_order?: number;
 					id?: string;
+					kind?: string;
 					name?: string;
 					question_order?: string;
 					topic_id?: string;
@@ -828,6 +1076,15 @@ export type Database = {
 			[_ in never]: never;
 		};
 		Functions: {
+			assign_paper: {
+				Args: {
+					p_classroom_id: string;
+					p_due_at: string;
+					p_paper_id: string;
+					p_student_ids: string[];
+				};
+				Returns: string;
+			};
 			assign_stage: {
 				Args: {
 					p_classroom_id: string;
@@ -902,6 +1159,19 @@ export type Database = {
 				Args: { p_name: string; p_organization_id: string };
 				Returns: string[];
 			};
+			generate_paper: {
+				Args: {
+					p_classroom_id: string;
+					p_count: number;
+					p_duration_minutes: number;
+					p_high: number;
+					p_low: number;
+					p_medium: number;
+					p_title: string;
+					p_topic_ids: string[];
+				};
+				Returns: string;
+			};
 			get_bank_questions: {
 				Args: { p_stage_id?: string };
 				Returns: {
@@ -910,6 +1180,7 @@ export type Database = {
 					display_order: number;
 					grade_level_id: string | null;
 					id: string;
+					marks: number;
 					passage_id: string | null;
 					payload: NonNullable<Json>;
 					stage_id: string;
@@ -922,6 +1193,18 @@ export type Database = {
 					isOneToOne: false;
 					isSetofReturn: true;
 				};
+			};
+			get_paper_questions: {
+				Args: { p_paper_id: string };
+				Returns: {
+					difficulty: Database['public']['Enums']['question_difficulty'];
+					marks: number;
+					number: number;
+					passage_id: string;
+					payload: Json;
+					question_id: string;
+					topic_id: string;
+				}[];
 			};
 			import_stage_rows: {
 				Args: {
@@ -949,6 +1232,25 @@ export type Database = {
 					unread: number;
 				}[];
 			};
+			list_own_assessments: {
+				Args: { p_classroom_ids: string[] };
+				Returns: {
+					assessment_id: string;
+					assigned_at: string;
+					classroom_id: string;
+					due_at: string;
+					duration_minutes: number;
+					ends_at: string;
+					marks: number;
+					out_of: number;
+					questions: number;
+					released: boolean;
+					started_at: string;
+					submitted_at: string;
+					title: string;
+					total: number;
+				}[];
+			};
 			list_unmarked: {
 				Args: { p_classroom_ids: string[] };
 				Returns: {
@@ -963,12 +1265,22 @@ export type Database = {
 					topic_name: string;
 				}[];
 			};
+			mark_assessment_answer: {
+				Args: {
+					p_assessment_id: string;
+					p_marks: number;
+					p_question_id: string;
+					p_student_id: string;
+				};
+				Returns: undefined;
+			};
 			mark_notifications_seen: { Args: { p_assignment_id: string }; Returns: undefined };
 			mark_practice_answer: {
 				Args: { p_marks: number; p_question_id: string; p_session_id: string };
 				Returns: undefined;
 			};
 			offer_learning_point: { Args: { p_name: string; p_stage_id: string }; Returns: string };
+			release_assessment: { Args: { p_assessment_id: string }; Returns: undefined };
 			reorder_grade_levels: { Args: { p_ids: string[] }; Returns: undefined };
 			reorder_passage_questions: {
 				Args: { p_ids: string[]; p_passage_id: string };
@@ -978,17 +1290,30 @@ export type Database = {
 			reorder_stages: { Args: { p_ids: string[]; p_topic_id: string }; Returns: undefined };
 			reorder_subjects: { Args: { p_grade_level_id: string; p_ids: string[] }; Returns: undefined };
 			reorder_topics: { Args: { p_ids: string[]; p_subject_id: string }; Returns: undefined };
+			review_assessment: { Args: { p_assessment_id: string; p_student_id: string }; Returns: Json };
 			review_practice_session: { Args: { p_session_id: string }; Returns: Json };
+			save_assessment_answers: {
+				Args: { p_answers: Json; p_assessment_id: string };
+				Returns: boolean;
+			};
 			save_learning_point: {
 				Args: { p_id: string; p_name: string; p_topic_ids: string[] };
 				Returns: string;
 			};
 			serve_practice_stage: { Args: { p_classroom_id: string; p_stage_id: string }; Returns: Json };
 			set_account_closed: { Args: { p_closed: boolean; p_user_id: string }; Returns: undefined };
+			set_paper_questions: {
+				Args: { p_paper_id: string; p_question_ids: string[] };
+				Returns: undefined;
+			};
+			sit_assessment: { Args: { p_assessment_id: string }; Returns: Json };
+			start_assessment: { Args: { p_assessment_id: string }; Returns: undefined };
+			submit_assessment: { Args: { p_answers: Json; p_assessment_id: string }; Returns: undefined };
 			submit_practice_session: {
 				Args: { p_answers: Json; p_classroom_id: string; p_stage_id: string };
 				Returns: Json;
 			};
+			swap_paper_question: { Args: { p_paper_id: string; p_question_id: string }; Returns: string };
 		};
 		Enums: {
 			question_difficulty: 'low' | 'medium' | 'high';

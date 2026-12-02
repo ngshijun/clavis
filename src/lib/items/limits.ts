@@ -36,5 +36,8 @@ export const MAX_ENTRIES = 50;
 /** The words a Pick Words sentence, or the chips a Sentence Rearrangement, is cut into. */
 export const MAX_WORDS = 100;
 
+/** The most a question can be worth on a paper. */
+export const MAX_MARKS = 20;
+
 export const MAX_PASSAGE_TITLE_CHARS = 200;
 export const MAX_PASSAGE_BODY_CHARS = 20_000;

@@ -7,6 +7,7 @@
 	import ListCard from '#lib/components/app/list-card.svelte';
 	import DueBadge from '#lib/components/assignments/due-badge.svelte';
 	import WorkRow from '#lib/components/assignments/work-row.svelte';
+	import PaperRow from '#lib/components/papers/paper-row.svelte';
 	import ResultsCard from '#lib/components/dashboard/results-card.svelte';
 	import ClassroomTile from '#lib/components/home/classroom-tile.svelte';
 	import GoalCard from '#lib/components/home/goal-card.svelte';
@@ -20,7 +21,7 @@
 	import { starsSince, streakOf } from '#lib/items/gains.js';
 	import { standingOf, summaryOf, tallyOf } from '#lib/items/progress.js';
 	import { toDoOf, workOf } from '#lib/items/work.js';
-	import { classroomPath, classroomStagePath } from '#lib/navigation.js';
+	import { classroomPath, classroomStagePath, ownAssessmentPath } from '#lib/navigation.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolvePath } from '#lib/paths.js';
 	import type { PageProps } from './$types';
@@ -28,8 +29,9 @@
 	/**
 	 * A student's home: what they have yet to do across their classrooms, how
 	 * far they are towards the day's goal of new stars, where they stand on
-	 * every stage, and each classroom with what they have earned there. Work
-	 * to do starts its run straight from the row.
+	 * every stage, and each classroom with what they have earned there.
+	 * Practice to do starts its run straight from the row; a paper to sit
+	 * opens on what it holds, before its clock is started.
 	 */
 	let { data }: PageProps = $props();
 
@@ -62,16 +64,20 @@
 
 	const due = $derived(
 		toDoOf(
-			rooms.flatMap(({ classroom, stops, attempts }) =>
-				workOf(
+			rooms.flatMap(({ classroom, stops, attempts }) => [
+				...workOf(
 					data.assignments.filter((assignment) => assignment.classroomId === classroom.id),
 					stops
 				).map((each) => ({
+					kind: 'practice' as const,
 					...each,
 					classroom,
 					stars: standingOf(attempts[each.stop.stage.id] ?? [])?.stars ?? 0
-				}))
-			)
+				})),
+				...data.assessments
+					.filter((assessment) => assessment.classroomId === classroom.id)
+					.map((assignment) => ({ kind: 'paper' as const, assignment, classroom }))
+			])
 		)
 	);
 	let sort = $state<'deadline' | 'classroom'>('deadline');
@@ -187,22 +193,39 @@
 					</Card.Root>
 				{:else}
 					<ListCard header={heading}>
-						{#each toDo as { assignment, stop, classroom, stars: best } (assignment.id)}
+						{#each toDo as each (each.assignment.id)}
+							{@const { assignment, classroom } = each}
 							{#snippet where()}{classroom.name}{/snippet}
-							<WorkRow {stop} detail={several ? where : undefined}>
-								{#snippet tail()}
-									{#if assignment.dueAt}
-										<DueBadge dueAt={assignment.dueAt} />
-									{/if}
-									<StarsRow count={best} class="[&_svg]:size-5" />
-									<Button
-										size="lg"
-										href={resolvePath(classroomStagePath(classroom.id, stop.stage.id))}
-									>
-										{m.practice_start()}
-									</Button>
-								{/snippet}
-							</WorkRow>
+							{#if each.kind === 'paper'}
+								<PaperRow paper={each.assignment} detail={several ? where : undefined}>
+									{#snippet tail()}
+										{#if assignment.dueAt}
+											<DueBadge dueAt={assignment.dueAt} />
+										{/if}
+										<Button
+											size="lg"
+											href={resolvePath(ownAssessmentPath(classroom.id, assignment.id))}
+										>
+											{each.assignment.startedAt ? m.sit_continue() : m.practice_start()}
+										</Button>
+									{/snippet}
+								</PaperRow>
+							{:else}
+								<WorkRow stop={each.stop} detail={several ? where : undefined}>
+									{#snippet tail()}
+										{#if assignment.dueAt}
+											<DueBadge dueAt={assignment.dueAt} />
+										{/if}
+										<StarsRow count={each.stars} class="[&_svg]:size-5" />
+										<Button
+											size="lg"
+											href={resolvePath(classroomStagePath(classroom.id, each.stop.stage.id))}
+										>
+											{m.practice_start()}
+										</Button>
+									{/snippet}
+								</WorkRow>
+							{/if}
 						{/each}
 					</ListCard>
 				{/if}

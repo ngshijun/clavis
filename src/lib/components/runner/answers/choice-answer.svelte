@@ -61,9 +61,11 @@
 {#snippet outcome(verdict: ReturnType<typeof verdictOf>)}
 	{#if verdict}
 		<span class="ms-auto flex shrink-0 items-center gap-1.5 ps-2 text-sm font-semibold">
-			<span class="max-sm:sr-only">
-				{runner.theirs ? m.run_their_answer() : m.run_your_answer()}
-			</span>
+			{#if !runner.key}
+				<span class="max-sm:sr-only">
+					{runner.theirs ? m.run_their_answer() : m.run_your_answer()}
+				</span>
+			{/if}
 			<MarkIcon {verdict} />
 		</span>
 	{/if}

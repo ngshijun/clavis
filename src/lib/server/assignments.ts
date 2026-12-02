@@ -3,6 +3,7 @@ import { fail, type Action } from '@sveltejs/kit';
 import * as z from 'zod';
 import type { Database } from '#lib/database.types.js';
 import { m } from '#lib/paraglide/messages.js';
+import { listOwnAssessments } from '#lib/server/assessments.js';
 import { formValues, unexpected } from '#lib/server/forms.js';
 
 type Supabase = SupabaseClient<Database>;
@@ -197,22 +198,28 @@ export async function deleteAssignment(
 }
 
 /**
- * How many assignments a student has yet to do, by the classroom's id. A
- * classroom with none is not in it.
+ * How much a student has yet to do, by the classroom's id: the stages
+ * assigned to them that they have not finished since, and the papers given
+ * to them that they have not handed in. A classroom with none is not in it.
  */
 export async function countToDo(
 	supabase: Supabase,
 	studentId: string
 ): Promise<Record<string, number>> {
-	const { data, error } = await supabase
-		.from('assignment_students')
-		.select('classroom_id')
-		.eq('student_id', studentId)
-		.is('session_id', null);
-	if (error) throw error;
+	const [assigned, given] = await Promise.all([
+		supabase
+			.from('assignment_students')
+			.select('classroom_id')
+			.eq('student_id', studentId)
+			.is('session_id', null),
+		listOwnAssessments(supabase, null)
+	]);
+	if (assigned.error) throw assigned.error;
 
 	const counts: Record<string, number> = {};
-	for (const row of data) counts[row.classroom_id] = (counts[row.classroom_id] ?? 0) + 1;
+	const count = (classroomId: string) => (counts[classroomId] = (counts[classroomId] ?? 0) + 1);
+	for (const row of assigned.data) count(row.classroom_id);
+	for (const assessment of given) if (!assessment.doneAt) count(assessment.classroomId);
 	return counts;
 }
 

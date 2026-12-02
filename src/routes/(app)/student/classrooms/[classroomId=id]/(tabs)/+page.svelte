@@ -5,18 +5,21 @@
 	import ListCard from '#lib/components/app/list-card.svelte';
 	import DueBadge from '#lib/components/assignments/due-badge.svelte';
 	import WorkRow from '#lib/components/assignments/work-row.svelte';
+	import PaperRow from '#lib/components/papers/paper-row.svelte';
 	import Score from '#lib/components/runner/score.svelte';
 	import StageDialog from '#lib/components/runner/stage-dialog.svelte';
 	import { stopsOf, type Stop } from '#lib/components/runner/stage-path.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { isLate, sinceAssigned } from '#lib/items/assignments.js';
+	import { markFigure } from '#lib/items/run.js';
 	import { bestOf } from '#lib/items/stars.js';
 	import { toDoOf, workOf } from '#lib/items/work.js';
 	import {
 		classroomPracticePath,
 		classroomSessionPath,
-		classroomStagePath
+		classroomStagePath,
+		ownAssessmentPath
 	} from '#lib/navigation.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { resolvePath } from '#lib/paths.js';
@@ -25,13 +28,24 @@
 	/**
 	 * A classroom's first page for a student: what their teacher has assigned
 	 * them there, the most pressing first, and what they have done of it.
-	 * Finishing a stage once does its assignment. Work to do starts its run
-	 * straight from the row, which has already said what it is; work done
-	 * opens the session its score is from.
+	 * Finishing a stage once does its assignment, and a paper is done when it
+	 * is handed in. Practice to do starts its run straight from the row, which
+	 * has already said what it is, and a paper opens on what it holds before
+	 * its clock is started; work done opens the session its score is from, or
+	 * the paper as it was marked once its results are released.
 	 */
 	let { data, params }: PageProps = $props();
 
-	const work = $derived(workOf(data.assignments, stopsOf(data.topics)));
+	const practice = $derived(
+		workOf(data.assignments, stopsOf(data.topics)).map((each) => ({
+			kind: 'practice' as const,
+			...each
+		}))
+	);
+	const work = $derived([
+		...practice,
+		...data.assessments.map((assignment) => ({ kind: 'paper' as const, assignment }))
+	]);
 	const toDo = $derived(toDoOf(work));
 	// The latest done first.
 	const done = $derived(
@@ -41,7 +55,7 @@
 	);
 
 	/** The best the student has scored on an assignment's stage since it was assigned. */
-	const bestSince = ({ assignment }: (typeof work)[number]) =>
+	const bestSince = ({ assignment }: (typeof practice)[number]) =>
 		bestOf(sinceAssigned(data.attempts[assignment.stageId] ?? [], assignment.assignedAt));
 
 	// The stage whose dialog is open: that of work done whose session cannot be found. It is
@@ -70,49 +84,98 @@
 	<div class="flex flex-col gap-6">
 		{#if toDo.length > 0}
 			<ListCard title={m.assignment_to_do()} count={toDo.length}>
-				{#each toDo as { assignment, stop } (assignment.id)}
-					<WorkRow {stop}>
-						{#snippet tail()}
-							{#if assignment.dueAt}
-								<DueBadge dueAt={assignment.dueAt} />
-							{/if}
-							<Button
-								size="lg"
-								href={resolvePath(classroomStagePath(params.classroomId, stop.stage.id))}
-							>
-								{m.practice_start()}
-							</Button>
-						{/snippet}
-					</WorkRow>
+				{#each toDo as each (each.assignment.id)}
+					{@const { assignment } = each}
+					{#if each.kind === 'paper'}
+						<PaperRow paper={each.assignment}>
+							{#snippet tail()}
+								{#if assignment.dueAt}
+									<DueBadge dueAt={assignment.dueAt} />
+								{/if}
+								<Button
+									size="lg"
+									href={resolvePath(ownAssessmentPath(params.classroomId, assignment.id))}
+								>
+									{each.assignment.startedAt ? m.sit_continue() : m.practice_start()}
+								</Button>
+							{/snippet}
+						</PaperRow>
+					{:else}
+						<WorkRow stop={each.stop}>
+							{#snippet tail()}
+								{#if assignment.dueAt}
+									<DueBadge dueAt={assignment.dueAt} />
+								{/if}
+								<Button
+									size="lg"
+									href={resolvePath(classroomStagePath(params.classroomId, each.stop.stage.id))}
+								>
+									{m.practice_start()}
+								</Button>
+							{/snippet}
+						</WorkRow>
+					{/if}
 				{/each}
 			</ListCard>
 		{/if}
 		{#if done.length > 0}
 			<ListCard title={m.assignment_done()} count={done.length}>
 				{#each done as each (each.assignment.id)}
-					{@const { assignment, stop } = each}
-					{@const best = bestSince(each)}
-					<!-- It opens the session the row's score is from: the best since it was assigned. -->
-					<WorkRow
-						{stop}
-						done
-						href={best ? resolvePath(classroomSessionPath(params.classroomId, best.id)) : undefined}
-						onclick={() => pick(stop)}
-					>
-						{#snippet detail()}
-							{#if assignment.doneAt}
-								<Day at={assignment.doneAt} say={(day) => m.assignment_finished_on({ day })} />
-							{/if}
-						{/snippet}
-						{#snippet tail()}
-							{#if assignment.doneAt && isLate(assignment.doneAt, assignment.dueAt)}
-								<Badge variant="outline">{m.assignment_late()}</Badge>
-							{/if}
-							{#if best}
-								<Score score={best} />
-							{/if}
-						{/snippet}
-					</WorkRow>
+					{@const { assignment } = each}
+					{#snippet late()}
+						{#if assignment.doneAt && isLate(assignment.doneAt, assignment.dueAt)}
+							<Badge variant="outline">{m.assignment_late()}</Badge>
+						{/if}
+					{/snippet}
+					{#if each.kind === 'paper'}
+						{@const score = each.assignment.score}
+						<PaperRow
+							paper={each.assignment}
+							href={resolvePath(ownAssessmentPath(params.classroomId, assignment.id))}
+						>
+							{#snippet detail()}
+								{#if assignment.doneAt}
+									<Day at={assignment.doneAt} say={(day) => m.assessment_handed_in_on({ day })} />
+								{/if}
+							{/snippet}
+							{#snippet tail()}
+								{@render late()}
+								{#if score}
+									<span class="font-semibold tabular-nums">
+										<span class="sr-only">
+											{m.stars_score({ marks: markFigure(score.marks), total: score.total })}
+										</span>
+										<span aria-hidden="true">{markFigure(score.marks)}/{score.total}</span>
+									</span>
+								{:else}
+									<Badge class="bg-accent text-accent-foreground">{m.sit_awaiting()}</Badge>
+								{/if}
+							{/snippet}
+						</PaperRow>
+					{:else}
+						{@const best = bestSince(each)}
+						<!-- It opens the session the row's score is from: the best since it was assigned. -->
+						<WorkRow
+							stop={each.stop}
+							done
+							href={best
+								? resolvePath(classroomSessionPath(params.classroomId, best.id))
+								: undefined}
+							onclick={() => pick(each.stop)}
+						>
+							{#snippet detail()}
+								{#if assignment.doneAt}
+									<Day at={assignment.doneAt} say={(day) => m.assignment_finished_on({ day })} />
+								{/if}
+							{/snippet}
+							{#snippet tail()}
+								{@render late()}
+								{#if best}
+									<Score score={best} />
+								{/if}
+							{/snippet}
+						</WorkRow>
+					{/if}
 				{/each}
 			</ListCard>
 		{/if}

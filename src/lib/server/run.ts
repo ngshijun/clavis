@@ -57,6 +57,7 @@ export async function findStage(
 		.from('stages')
 		.select('id, name, topics!inner (id, name, subjects!inner (classrooms!inner (id)))')
 		.eq('id', stageId)
+		.eq('kind', 'practice')
 		.eq('topics.subjects.classrooms.id', classroomId)
 		.maybeSingle();
 	if (error) throw error;

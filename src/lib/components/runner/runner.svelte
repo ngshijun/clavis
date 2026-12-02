@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import * as AlertDialog from '#lib/components/ui/alert-dialog/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -6,7 +7,7 @@
 	import { Progress } from '#lib/components/ui/progress/index.js';
 	import { Spinner } from '#lib/components/ui/spinner/index.js';
 	import PassageView from './passage-view.svelte';
-	import { stepsOf, type Answers, type Run } from '#lib/items/run.js';
+	import { stepsOf, type Answers, type Dealt } from '#lib/items/run.js';
 	import { isAnswered } from '#lib/items/served.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { cn } from '#lib/utils.js';
@@ -16,23 +17,40 @@
 	import { hint, note, tile, tiles } from './styles.js';
 
 	/**
-	 * A stage being answered: one question at a time, forwards and back or
-	 * straight to any by its number, until the pupil finishes. Nothing is
-	 * marked on the way; the answers and the tips come when the whole of it is
-	 * done.
+	 * A stage or a paper being answered: one question at a time, forwards and
+	 * back or straight to any by its number, until the pupil finishes. Nothing
+	 * is marked on the way; the answers and the tips come when the whole of it
+	 * is done. A paper's questions each say what they are worth, and its rail
+	 * is headed by the time that is left.
 	 */
 	let {
 		run,
 		answers = $bindable(),
 		finishing,
-		onfinish
+		onfinish,
+		lead,
+		finish: finishLabel = m.run_finish(),
+		after = m.run_answers_after(),
+		sure
 	}: {
-		run: Run;
+		run: Dealt;
 		/** Bound: the answer to each question, by its id. */
 		answers: Answers;
 		/** Whether the answers are on their way to be marked. */
 		finishing: boolean;
 		onfinish: () => void;
+		/** What heads the rail: a paper's clock. */
+		lead?: Snippet;
+		/** What the button that ends the run says. */
+		finish?: string;
+		/** What the foot of the page says comes after the last question. */
+		after?: string;
+		/**
+		 * What the pupil is asked before the run ends, even with every question
+		 * answered: for a run that cannot be taken again. Left out, only a run
+		 * with a question unanswered asks.
+		 */
+		sure?: { title: string; description: string };
 	} = $props();
 
 	const runner = getRunner();
@@ -54,13 +72,14 @@
 	};
 
 	function finish() {
-		if (unanswered > 0) confirming = true;
+		if (unanswered > 0 || sure) confirming = true;
 		else onfinish();
 	}
 </script>
 
 <RunShell label={m.run_rail_progress()} wide={step.passage !== null}>
 	{#snippet rail()}
+		{@render lead?.()}
 		<Card.Root class="gap-3 p-4">
 			<div class="flex items-baseline justify-between gap-4 {note}">
 				<span class="font-semibold text-foreground tabular-nums" aria-live="polite">
@@ -123,18 +142,25 @@
 					class="@7xl/run:max-h-[calc(100svh-13rem-var(--pinned-toolbar,0px))]"
 				/>
 			{/if}
-			<QuestionView
-				item={step.question.item}
-				bind:answer={
-					() => answers[step.question.id] ?? {},
-					(answer) => (answers = { ...answers, [step.question.id]: answer })
-				}
-			/>
+			<div class="flex flex-col gap-2">
+				{#if step.question.marks !== undefined}
+					<span class="px-2 text-xs font-bold tracking-wide text-muted-foreground uppercase">
+						{m.count_marks({ count: step.question.marks })}
+					</span>
+				{/if}
+				<QuestionView
+					item={step.question.item}
+					bind:answer={
+						() => answers[step.question.id] ?? {},
+						(answer) => (answers = { ...answers, [step.question.id]: answer })
+					}
+				/>
+			</div>
 		{/key}
 	</Card.Root>
 
 	{#snippet footer()}
-		<span class="{hint} me-auto max-sm:hidden">{m.run_answers_after()}</span>
+		<span class="{hint} me-auto max-sm:hidden">{after}</span>
 		{#if at > 0}
 			<Button variant="outline" size="lg" class="text-base" onclick={() => (at -= 1)}>
 				{m.run_previous()}
@@ -145,7 +171,7 @@
 				{#if finishing}
 					<Spinner data-icon="inline-start" />
 				{/if}
-				{m.run_finish()}
+				{finishLabel}
 			</Button>
 		{:else}
 			<Button size="lg" class="text-base" onclick={() => (at += 1)}>{m.run_next()}</Button>
@@ -156,12 +182,19 @@
 <AlertDialog.Root bind:open={confirming}>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>{m.run_unanswered_title({ count: unanswered })}</AlertDialog.Title>
-			<AlertDialog.Description>{m.run_unanswered_description()}</AlertDialog.Description>
+			<AlertDialog.Title>
+				{unanswered > 0 || !sure ? m.run_unanswered_title({ count: unanswered }) : sure.title}
+			</AlertDialog.Title>
+			<AlertDialog.Description>
+				{#if unanswered > 0}
+					{m.run_unanswered_description()}
+				{/if}
+				{sure?.description}
+			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel>{m.run_keep_answering()}</AlertDialog.Cancel>
-			<AlertDialog.Action onclick={onfinish}>{m.run_finish()}</AlertDialog.Action>
+			<AlertDialog.Action onclick={onfinish}>{finishLabel}</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
 </AlertDialog.Root>
