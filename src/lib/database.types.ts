@@ -631,11 +631,51 @@ export type Database = {
 					}
 				];
 			};
+			practice_runs: {
+				Row: {
+					classroom_id: string;
+					id: string;
+					stage_id: string;
+					started_at: string;
+					student_id: string;
+				};
+				Insert: {
+					classroom_id: string;
+					id: string;
+					stage_id: string;
+					started_at?: string;
+					student_id: string;
+				};
+				Update: {
+					classroom_id?: string;
+					id?: string;
+					stage_id?: string;
+					started_at?: string;
+					student_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'practice_runs_stage_id_fkey';
+						columns: ['stage_id'];
+						isOneToOne: false;
+						referencedRelation: 'stages';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'practice_runs_student_fkey';
+						columns: ['classroom_id', 'student_id'];
+						isOneToOne: false;
+						referencedRelation: 'classroom_students';
+						referencedColumns: ['classroom_id', 'student_id'];
+					}
+				];
+			};
 			practice_sessions: {
 				Row: {
 					classroom_id: string;
 					completed_at: string | null;
 					created_at: string | null;
+					duration_seconds: number | null;
 					grade_level_id: string | null;
 					id: string;
 					marks: number;
@@ -648,6 +688,7 @@ export type Database = {
 					classroom_id: string;
 					completed_at?: string | null;
 					created_at?: string | null;
+					duration_seconds?: number | null;
 					grade_level_id?: string | null;
 					id?: string;
 					marks: number;
@@ -660,6 +701,7 @@ export type Database = {
 					classroom_id?: string;
 					completed_at?: string | null;
 					created_at?: string | null;
+					duration_seconds?: number | null;
 					grade_level_id?: string | null;
 					id?: string;
 					marks?: number;
@@ -1308,9 +1350,24 @@ export type Database = {
 			};
 			sit_assessment: { Args: { p_assessment_id: string }; Returns: Json };
 			start_assessment: { Args: { p_assessment_id: string }; Returns: undefined };
+			statistics_fastest: {
+				Args: { p_classroom_id: string };
+				Returns: {
+					classroom: number;
+					platform: number;
+					stage_id: string;
+				}[];
+			};
+			statistics_most_stars: {
+				Args: { p_classroom_id: string };
+				Returns: {
+					classroom: number;
+					platform: number;
+				}[];
+			};
 			submit_assessment: { Args: { p_answers: Json; p_assessment_id: string }; Returns: undefined };
 			submit_practice_session: {
-				Args: { p_answers: Json; p_classroom_id: string; p_stage_id: string };
+				Args: { p_answers: Json; p_classroom_id: string; p_run_id: string; p_stage_id: string };
 				Returns: Json;
 			};
 			swap_paper_question: { Args: { p_paper_id: string; p_question_id: string }; Returns: string };

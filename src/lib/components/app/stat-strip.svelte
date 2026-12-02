@@ -2,14 +2,15 @@
 	/**
 	 * One of a strip's figures: a number, perhaps out of a total, or the day
 	 * something happened, with perhaps a line under it that says more. A number
-	 * that cannot be told yet is null.
+	 * that cannot be told yet is null. A number of stars has a star after it.
 	 */
 	export type Stat = { label: string; note?: string } & (
-		{ value: number | null; of?: number } | { day: string | undefined }
+		{ value: number | null; of?: number; stars?: boolean } | { day: string | undefined }
 	);
 </script>
 
 <script lang="ts">
+	import Star from '#lib/components/runner/star.svelte';
 	import * as Card from '#lib/components/ui/card/index.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { cn } from '#lib/utils.js';
@@ -43,6 +44,9 @@
 						{/if}
 					{:else}
 						{stat.value ?? '—'}
+						{#if stat.stars && stat.value !== null}
+							<Star earned class="mb-1 inline-block size-6 align-middle" />
+						{/if}
 						{#if stat.of !== undefined}
 							<span class="text-base font-medium text-muted-foreground">
 								{m.count_of({ count: stat.of })}

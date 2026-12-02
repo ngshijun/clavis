@@ -1278,6 +1278,7 @@ DO $$
 DECLARE
   s record;
   v_session uuid;
+  v_seconds integer := 40;
 BEGIN
   FOR s IN
     SELECT * FROM (VALUES
@@ -1425,11 +1426,14 @@ BEGIN
     -- submit_practice_session records for whoever is signed in.
     PERFORM set_config('request.jwt.claims',
       jsonb_build_object('sub', s.student_id, 'role', 'authenticated')::text, true);
-    PERFORM public.submit_practice_session(s.classroom_id, s.stage_id, s.answers);
+    PERFORM public.submit_practice_session(s.classroom_id, s.stage_id, s.answers, NULL);
 
     -- It has just been recorded as of now(); every earlier one was moved back.
+    -- No run was dealt for it, so it is given a time here: each a little
+    -- longer than the one before, from under a minute.
+    v_seconds := v_seconds + 13;
     UPDATE public.practice_sessions
-    SET created_at = now() - s.ago, completed_at = now() - s.ago
+    SET created_at = now() - s.ago, completed_at = now() - s.ago, duration_seconds = v_seconds
     WHERE student_id = s.student_id AND completed_at = now()
     RETURNING id INTO STRICT v_session;
 

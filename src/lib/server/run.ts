@@ -67,38 +67,45 @@ export async function findStage(
 }
 
 /**
- * A stage dealt out for the signed-in pupil to practise in a classroom. Each
- * call deals afresh. The database refuses unless they are a student of that
+ * A stage dealt out for the signed-in pupil to practise in a classroom, with
+ * the id of this run of it. Each call deals afresh, and starts the clock the
+ * run is timed by: the database times a run from here to its answers, and
+ * only the run it dealt last. It refuses unless they are a student of that
  * classroom and the stage is of its subject.
  */
 export async function servePracticeStage(
 	supabase: Supabase,
 	classroomId: string,
 	stageId: string
-): Promise<Run> {
+): Promise<{ run: Run; runId: string }> {
 	const { data, error } = await supabase.rpc('serve_practice_stage', {
 		p_classroom_id: classroomId,
 		p_stage_id: stageId
 	});
 	if (error) throw error;
-	return data as unknown as Run;
+	const { run_id: runId, ...run } = data as unknown as Run & { run_id: string };
+	return { run, runId };
 }
 
 /**
  * Records the signed-in pupil's finished run of a stage in a classroom and
  * returns how it was marked. Every question of the stage counts, and one left
- * out earns nothing.
+ * out earns nothing. The run is named by the id it was dealt with, which is
+ * what its time is told by; a run the database does not know is recorded
+ * with no time.
  */
 export async function submitPracticeSession(
 	supabase: Supabase,
 	classroomId: string,
 	stageId: string,
+	runId: string,
 	answers: Json
 ): Promise<Marked> {
 	const { data, error } = await supabase.rpc('submit_practice_session', {
 		p_classroom_id: classroomId,
 		p_stage_id: stageId,
-		p_answers: answers
+		p_answers: answers,
+		p_run_id: runId
 	});
 	if (error) throw error;
 	return data as unknown as Marked;
@@ -110,10 +117,12 @@ export interface Score {
 	total: number;
 }
 
-/** One finished session of a stage: what it scored, and when it was finished. */
+/** One finished session of a stage: what it scored, when it was finished and how long it took. */
 export interface Attempt extends Score {
 	id: string;
 	completedAt: string;
+	/** The time it took, in seconds; null for one finished before practices were timed. */
+	seconds: number | null;
 	/** How many of its answers a teacher has yet to mark, where the reader is told: the classroom's staff are. */
 	toMark?: number;
 }
@@ -129,7 +138,7 @@ export type ClassroomAttempts = Record<string, Record<string, Attempt[]>>;
 async function classroomAttempts(supabase: Supabase, classroomId: string) {
 	const { data, error } = await supabase
 		.from('practice_sessions')
-		.select('id, student_id, stage_id, marks, total_questions, completed_at')
+		.select('id, student_id, stage_id, marks, total_questions, completed_at, duration_seconds')
 		.eq('classroom_id', classroomId)
 		.not('completed_at', 'is', null)
 		.order('completed_at', { ascending: false });
@@ -142,7 +151,8 @@ async function classroomAttempts(supabase: Supabase, classroomId: string) {
 			id: row.id,
 			marks: row.marks,
 			total: row.total_questions,
-			completedAt: row.completed_at
+			completedAt: row.completed_at,
+			seconds: row.duration_seconds
 		});
 	}
 	return attempts;

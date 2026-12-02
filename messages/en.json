@@ -1424,5 +1424,16 @@
 	"sit_handed_in_title": "Paper handed in",
 	"sit_handed_in_description": "You see your marks here when your teacher releases the results.",
 	"sit_awaiting": "Awaiting results",
-	"sit_back": "Back to Classroom"
+	"sit_back": "Back to Classroom",
+	"nav_statistics": "Statistics",
+	"statistics_practised_this_week": "Practised this week",
+	"statistics_stars_this_week": "Stars this week",
+	"statistics_highest_classroom": "Highest in classroom",
+	"statistics_highest_platform": "Highest on platform",
+	"statistics_attempts": "Attempts",
+	"statistics_latest": "Latest score",
+	"statistics_fastest": "Fastest time",
+	"statistics_you": "You",
+	"statistics_platform": "Platform",
+	"statistics_classroom_fastest": "The fastest in your classroom"
 }

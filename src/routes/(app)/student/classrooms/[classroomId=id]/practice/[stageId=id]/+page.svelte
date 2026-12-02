@@ -8,7 +8,7 @@
 	let { data }: PageProps = $props();
 </script>
 
-<Play run={data.run} imageBase={data.imageBase} action="?/submit">
+<Play run={data.run} imageBase={data.imageBase} action="?/submit&run={data.runId}">
 	{#snippet more()}
 		<Button size="lg" href={data.practice}>{m.run_back_to_practice()}</Button>
 	{/snippet}

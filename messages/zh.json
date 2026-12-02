@@ -956,5 +956,16 @@
 	"sit_handed_in_title": "已交卷",
 	"sit_handed_in_description": "老师公布成绩后，你可以在这里看到分数。",
 	"sit_awaiting": "等待成绩",
-	"sit_back": "返回班级"
+	"sit_back": "返回班级",
+	"nav_statistics": "统计",
+	"statistics_practised_this_week": "本周练习次数",
+	"statistics_stars_this_week": "本周星星",
+	"statistics_highest_classroom": "班级最高",
+	"statistics_highest_platform": "平台最高",
+	"statistics_attempts": "次数",
+	"statistics_latest": "最近得分",
+	"statistics_fastest": "最快用时",
+	"statistics_you": "你",
+	"statistics_platform": "平台",
+	"statistics_classroom_fastest": "班级里最快"
 }

@@ -2,6 +2,7 @@ import type { Component } from 'svelte';
 import { resolve } from '$app/paths';
 import type { Path } from '$app/types';
 import Building2Icon from '@lucide/svelte/icons/building-2';
+import ChartColumnIcon from '@lucide/svelte/icons/chart-column';
 import ClipboardListIcon from '@lucide/svelte/icons/clipboard-list';
 import FileTextIcon from '@lucide/svelte/icons/file-text';
 import GraduationCapIcon from '@lucide/svelte/icons/graduation-cap';
@@ -193,6 +194,14 @@ export function ownAssessmentPath(classroomId: string, assessmentId: string): Pa
 	return `student/classrooms/${classroomId}/assessments/${assessmentId}`;
 }
 
+/**
+ * A student's statistics of one of their classrooms. The classroom is in the
+ * query, as it is on a dashboard.
+ */
+export function statisticsHref(classroomId: string): string {
+	return `${resolve('student/statistics')}?classroom=${classroomId}`;
+}
+
 /** A stage for a student to practise in one of their classrooms. */
 export function classroomStagePath(classroomId: string, stageId: string): Path {
 	return `student/classrooms/${classroomId}/practice/${stageId}`;
@@ -271,8 +280,9 @@ export function isCurrent(item: NavItem, role: Role, pathname: string): boolean 
 /**
  * The sidebar links of a role: its top level, the same wherever the person is
  * standing. Everyone's first is their dashboard. A teacher's and a student's
- * classrooms are listed beneath it by the sidebar. A manager's classrooms are
- * too many to list and are a page, beside the people of the organization.
+ * classrooms are listed beneath it by the sidebar, a student's after their
+ * statistics. A manager's classrooms are too many to list and are a page,
+ * beside the people of the organization.
  */
 export function navItems(role: Role): NavItem[] {
 	if (role === 'admin') {
@@ -290,6 +300,12 @@ export function navItems(role: Role): NavItem[] {
 			{ label: m.nav_classrooms, href: MANAGER_CLASSROOMS, icon: SchoolIcon },
 			{ label: m.section_students, href: 'manager/students', icon: UsersIcon },
 			{ label: m.section_teachers, href: 'manager/teachers', icon: GraduationCapIcon }
+		];
+	}
+	if (role === 'student') {
+		return [
+			{ label: m.nav_dashboard, href: homePath(role), icon: LayoutDashboardIcon },
+			{ label: m.nav_statistics, href: 'student/statistics', icon: ChartColumnIcon }
 		];
 	}
 	return [{ label: m.nav_dashboard, href: homePath(role), icon: LayoutDashboardIcon }];
