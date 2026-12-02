@@ -1248,6 +1248,10 @@ export type Database = {
 					topic_id: string;
 				}[];
 			};
+			import_paper_rows: {
+				Args: { p_order: Json; p_paper_id: string; p_pools: Json };
+				Returns: number;
+			};
 			import_stage_rows: {
 				Args: {
 					p_passages: Json;

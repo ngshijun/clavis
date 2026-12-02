@@ -152,6 +152,11 @@ export function platformPaperPath(subjectId: string, paperId: string): Path {
 	return `admin/assessments/${subjectId}/papers/${paperId}`;
 }
 
+/** The empty workbook the upload of a subject's paper starts from. */
+export function paperTemplatePath(subjectId: string): Path {
+	return `admin/assessments/${subjectId}/paper-template.xlsx`;
+}
+
 /** The pages a subject's pool or paper sits under: its grade level and its subject. */
 export function assessmentTrail(subject: {
 	id: string;
