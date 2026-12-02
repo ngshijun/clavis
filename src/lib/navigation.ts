@@ -199,12 +199,9 @@ export function ownAssessmentPath(classroomId: string, assessmentId: string): Pa
 	return `student/classrooms/${classroomId}/assessments/${assessmentId}`;
 }
 
-/**
- * A student's statistics of one of their classrooms. The classroom is in the
- * query, as it is on a dashboard.
- */
-export function statisticsHref(classroomId: string): string {
-	return `${resolve('student/statistics')}?classroom=${classroomId}`;
+/** A student's statistics of one of their classrooms: how they have done on its stages. */
+export function classroomStatisticsPath(classroomId: string): Path {
+	return `student/classrooms/${classroomId}/statistics`;
 }
 
 /** A stage for a student to practise in one of their classrooms. */
@@ -225,16 +222,23 @@ export function classroomSessionPath(classroomId: string, sessionId: string): Pa
 /**
  * The pages inside a classroom, in the order they are offered: the tabs under
  * its banner. The first is the classroom's own address. Everyone's classroom
- * opens on what has been assigned there, then its practice; its staff have
- * the papers they can give out and its students after that, and a manager,
- * who keeps its rosters, its teachers too.
+ * opens on what has been assigned there, then its practice. A student has
+ * their statistics of it after that. Its staff have the papers they can give
+ * out and its students, and a manager, who keeps its rosters, its teachers too.
  */
 export function classroomSections(role: ClassroomRole, classroomId: string): NavItem[] {
 	const sections: NavItem[] = [
 		{ label: m.section_overview, href: classroomPath(role, classroomId), icon: ClipboardListIcon },
 		{ label: m.nav_practice, href: classroomPracticePath(role, classroomId), icon: TargetIcon }
 	];
-	if (role === 'student') return sections;
+	if (role === 'student') {
+		sections.push({
+			label: m.nav_statistics,
+			href: classroomStatisticsPath(classroomId),
+			icon: ChartColumnIcon
+		});
+		return sections;
+	}
 
 	sections.push(
 		{
@@ -285,9 +289,8 @@ export function isCurrent(item: NavItem, role: Role, pathname: string): boolean 
 /**
  * The sidebar links of a role: its top level, the same wherever the person is
  * standing. Everyone's first is their dashboard. A teacher's and a student's
- * classrooms are listed beneath it by the sidebar, a student's after their
- * statistics. A manager's classrooms are too many to list and are a page,
- * beside the people of the organization.
+ * classrooms are listed beneath it by the sidebar. A manager's classrooms are
+ * too many to list and are a page, beside the people of the organization.
  */
 export function navItems(role: Role): NavItem[] {
 	if (role === 'admin') {
@@ -305,12 +308,6 @@ export function navItems(role: Role): NavItem[] {
 			{ label: m.nav_classrooms, href: MANAGER_CLASSROOMS, icon: SchoolIcon },
 			{ label: m.section_students, href: 'manager/students', icon: UsersIcon },
 			{ label: m.section_teachers, href: 'manager/teachers', icon: GraduationCapIcon }
-		];
-	}
-	if (role === 'student') {
-		return [
-			{ label: m.nav_dashboard, href: homePath(role), icon: LayoutDashboardIcon },
-			{ label: m.nav_statistics, href: 'student/statistics', icon: ChartColumnIcon }
 		];
 	}
 	return [{ label: m.nav_dashboard, href: homePath(role), icon: LayoutDashboardIcon }];
